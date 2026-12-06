@@ -19,7 +19,12 @@ var personality := ""
 var patronage_uses := 0
 var war_start := {}       # polity id -> tick
 var war_score := {}       # polity id -> battles and sieges won minus lost
-var offmap_traded := 0.0   # loads traded with off-map partners last month
+var offmap_traded := 0.0
+var estates := {}         # estate -> {influence, loyalty, bonus, demand, ...} (player only, see Estates)
+var laws := {}            # law id -> true
+var government := "chiefdom"
+var gov_pending := false  # may choose a new government (at the start of an age)
+var strike_until := -1    # merchants' tax strike   # loads traded with off-map partners last month
 var alive := true
 
 
@@ -28,6 +33,10 @@ func _init(pid: int, pname: String, player: bool, c: Color) -> void:
 	name = pname
 	is_player = player
 	color = c
+
+
+func has_law(id: String) -> bool:
+	return laws.has(id)
 
 
 func knows(innovation: String) -> bool:

@@ -87,7 +87,7 @@ static func _gain(s: Settlement, good: String, amount: float) -> void:
 
 static func _consume(g: Game, s: Settlement) -> void:
 	var p := g.polities[s.polity]
-	var need := s.pop * Defs.FOOD_PER_PERSON
+	var need := s.pop * Defs.FOOD_PER_PERSON * (1.1 if p.has_law("grain_dole") else 1.0)
 	var eaten := minf(need, s.get_stock("food"))
 	s.add("food", -eaten)
 	s.food_shortfall = (need - eaten) / need if need > 0.0 else 0.0
@@ -191,6 +191,14 @@ static func taxes(g: Game) -> void:
 		t *= Defs.TAX_FLOOR + (1.0 - Defs.TAX_FLOOR) * s.control / 100.0
 		if not p.knows("coinage"):
 			t *= 1.0 - Defs.TRIBUTE_LOSS
+		if p.has_law("tithe"):
+			t *= 0.9
+		if s.fief:
+			t *= Defs.FIEF_TAX + (0.1 if p.government == "feudal" else 0.0)
+		if Estates.on_strike(g, p):
+			t *= 0.7
+		if p.has_law("curfew"):
+			t -= 1.0
 		if p.vassal_of >= 0:
 			g.polities[p.vassal_of].treasury += t * Defs.TRIBUTE_SHARE
 			t *= 1.0 - Defs.TRIBUTE_SHARE

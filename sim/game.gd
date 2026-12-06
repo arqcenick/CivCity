@@ -108,6 +108,7 @@ func step() -> void:
 	Economy.taxes(self)
 	Progress.step(self)
 	Rivals.step(self)
+	Estates.step(self)
 	War.step(self)
 	Raids.step(self)
 	Tiles.step(self)
@@ -228,6 +229,8 @@ func road_cost(c: Vector2i, tier: int) -> Dictionary:
 	if world.terrain[i] == World.Terrain.MOUNTAIN or world.building[i] >= 0 or world.road[i] >= tier:
 		return {}
 	var cost: Dictionary = Defs.ROAD_COST[tier].duplicate()
+	if player().has_law("corvee") and cost.has("wealth"):
+		cost.wealth *= 0.5
 	if world.terrain[i] == World.Terrain.RIVER:
 		for k in Defs.BRIDGE_COST:
 			cost[k] = cost.get(k, 0.0) + Defs.BRIDGE_COST[k]
@@ -579,7 +582,10 @@ func wall_cells(cells: Array[Vector2i], tier: int) -> int:
 		var s := settlement_at(c)
 		if world.wall[i] >= tier or (s != null and s.polity != 0) or _nearest_own(c, 0, 40) == null:
 			continue
-		if not pay(0, Defs.WALL_COST[tier], s):
+		var wcost: Dictionary = Defs.WALL_COST[tier].duplicate()
+		if player().has_law("corvee"):
+			wcost.wealth *= 0.5
+		if not pay(0, wcost, s):
 			break
 		if world.zone[i] != 0:
 			_clear_zone(i)
@@ -625,6 +631,26 @@ func transfer(s: Settlement, pid: int) -> void:
 	if settlements_of(0).is_empty() and not game_over:
 		game_over = true
 		log_event("Your last settlement has fallen. Your people are scattered.", s.center, "raid")
+
+
+## A settlement breaks away and becomes a new rival polity.
+func secede(s: Settlement) -> Polity:
+	var old := polities[s.polity]
+	var p := add_polity("the free folk of " + s.name, false, Defs.RIVAL_COLORS[polities.size() % Defs.RIVAL_COLORS.size()].darkened(0.25))
+	p.personality = Defs.PERSONALITIES[rng.randi_range(0, Defs.PERSONALITIES.size() - 1)]
+	p.known = old.known.duplicate()
+	p.age = old.age
+	p.treasury = 100.0
+	for q in polities:
+		if q != p:
+			q.relations[p.id] = -40.0 if q == old else 0.0
+			p.relations[q.id] = q.relations[p.id]
+	s.fief = false
+	s.fief_demand = false
+	s.unrest = 0.0
+	s.low_control_months = 0
+	transfer(s, p.id)
+	return p
 
 
 ## Extra state from later systems goes through these two hooks.

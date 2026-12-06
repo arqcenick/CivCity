@@ -16,6 +16,7 @@ static func armies_of(g: Game, pid: int) -> Array:
 
 static func quality(p: Polity) -> float:
 	var q := 1.0 + 0.25 * p.age
+	if p.government == "kingship": q += 0.1
 	if p.knows("bronze_working"): q += 0.1
 	if p.knows("iron_working"): q += 0.2
 	if p.knows("horse_riding"): q += 0.1
@@ -35,7 +36,7 @@ static func power(g: Game, pid: int) -> float:
 
 static func raise_levy(g: Game, s: Settlement) -> Dictionary:
 	var p := g.polities[s.polity]
-	var men := floorf(s.workers() * Defs.LEVY_SHARE)
+	var men := floorf(s.workers() * (0.45 if p.has_law("conscription") else Defs.LEVY_SHARE))
 	if men < 5.0:
 		return {}
 	var q := quality(p)

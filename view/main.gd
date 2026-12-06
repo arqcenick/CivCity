@@ -1,6 +1,6 @@
 extends Node2D
 ## Entry point and controller: owns the Game, runs the clock, turns mouse/keys into commands.
-## User args (after `--`): --seed=N --size=256|384|512 --zoom=Z --at=X,Y --demo --ticks=N
+## User args (after `--`): --seed=N --size=256|384|512 --zoom=Z --at=X,Y --demo --ticks=N --log
 ##   --shot=path.png (screenshot and quit) --bench (scroll benchmark and quit)
 
 const TICK_SECONDS := [0.0, 3.0, 1.5, 0.75]
@@ -41,6 +41,11 @@ func _ready() -> void:
 		_demo_town(g)
 	for i in int(args.get("ticks", 0)):
 		g.step()
+	if args.has("log"):  # dev aid: print the event log of the fast-forwarded game
+		for e in g.events:
+			print("%d/%d %s" % [e.tick / 12 + 1, e.tick % 12 + 1, e.text])
+		for s in g.settlements:
+			print("%s polity %d pop %d food %d control %d abandoned %s" % [s.name, s.polity, s.pop, s.get_stock("food"), s.control, s.abandoned])
 	_set_game(g)
 	if args.get("at", "") == "rival":
 		cam.position = map_view.ground.map_to_local(g.settlements_of(1)[0].center)
@@ -165,6 +170,11 @@ func _command(name: String) -> void:
 				ui.hide_extra()
 			else:
 				ui.show_extra(ui.diplomacy_text(), "diplomacy")
+		"government":
+			if ui.extra_panel.visible and ui.extra_kind == "government":
+				ui.hide_extra()
+			else:
+				ui.show_extra(ui.government_text(), "government")
 		"close":
 			ui.hide_extra()
 		"overlay":
@@ -185,6 +195,10 @@ func _settlement_command(name: String) -> void:
 		_after_change()
 		return
 	if parts.size() < 2 or not parts[1].is_valid_int():
+		return
+	if _government_command(parts):
+		ui.show_extra(ui.government_text(), "government")
+		_after_change()
 		return
 	if _diplomacy_command(parts):
 		ui.show_extra(ui.diplomacy_text(), "diplomacy")
@@ -249,6 +263,32 @@ func _diplomacy_command(parts: PackedStringArray) -> bool:
 	return true
 
 
+## Government panel links: "gov|grant|refuse|law:0:<id>", "fief|revoke|pay:<settlement>".
+func _government_command(parts: PackedStringArray) -> bool:
+	var me := game.player()
+	var why := ""
+	match parts[0]:
+		"gov":
+			why = Estates.choose_government(game, me, parts[2])
+		"grant":
+			why = Estates.grant(game, me, parts[2])
+		"refuse":
+			Estates.refuse(game, me, parts[2])
+		"law":
+			why = Estates.set_law(me, parts[2], not me.has_law(parts[2]))
+		"fief":
+			why = Estates.grant_fief(game, game.settlements[int(parts[1])])
+		"revoke":
+			Estates.revoke_fief(game, game.settlements[int(parts[1])])
+		"pay":
+			why = Estates.pay_fief(game, game.settlements[int(parts[1])])
+		_:
+			return false
+	if why != "":
+		ui.show_toast("Can't: " + why)
+	return true
+
+
 ## Sends an idle levy, or raises one at your settlement nearest to the target.
 func _attack(target: Settlement) -> String:
 	for a in game.armies:
@@ -294,6 +334,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			KEY_O: _command("overlay")
 			KEY_I: _command("progress")
 			KEY_P: _command("diplomacy")
+			KEY_G: _command("government")
 			KEY_ESCAPE:
 				_select_tool({"key": "select", "kind": "select", "arg": ""})
 				ui.hide_extra()

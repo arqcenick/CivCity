@@ -16,6 +16,8 @@ static func farm_bonus(p: Polity) -> float:
 
 static func craft_bonus(p: Polity, recipe: String) -> float:
 	var b := 1.0
+	if p.has_law("guild_monopoly"):
+		b += 0.15
 	if recipe == "tools":
 		if p.knows("copper_working"): b += 0.5
 		if p.knows("iron_working"): b += 0.5
@@ -74,6 +76,8 @@ static func activity(g: Game, p: Polity) -> Dictionary:
 		a.learning += s.learning
 	if p.knows("philosophy"):
 		a.learning *= 1.5
+	if p.government == "theocracy":
+		a.learning *= 1.25
 	for k in a:
 		a[k] /= maxf(pop, 50.0)
 	return a
@@ -145,4 +149,6 @@ static func _check_age(g: Game, p: Polity) -> void:
 		return
 	p.age += 1
 	p.patronage_uses = 0
+	if p.is_player:
+		p.gov_pending = true
 	g.log_event("%s %s the %s!" % [p.name.capitalize(), "enter" if p.is_player else "enters", Defs.AGE_NAMES[p.age]], Vector2i(-1, -1), "good" if p.is_player else "info")

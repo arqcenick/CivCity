@@ -52,7 +52,7 @@ func _ready() -> void:
 		b.pressed.connect(func() -> void: speed_selected.emit(k))
 		hb.add_child(b)
 		speed_buttons.append(b)
-	for c in [["Progress", "progress", "Innovations and ages (I)"], ["Diplomacy", "diplomacy", "Rivals, wars and takeovers (P)"], ["Overlay", "overlay", "Cycle overlays: territory, water, storehouses, shrines, guards (O)"],
+	for c in [["Progress", "progress", "Innovations and ages (I)"], ["Diplomacy", "diplomacy", "Rivals, wars and takeovers (P)"], ["Government", "government", "Estates, laws, government and fiefs (G)"], ["Overlay", "overlay", "Cycle overlays: territory, water, storehouses, shrines, guards (O)"],
 			["Save", "save", "Save (F5)"], ["Load", "load", "Load (F9)"], ["New map", "new", "Start a new game on a new map"]]:
 		var b := Button.new()
 		b.text = c[0]
@@ -242,6 +242,8 @@ func refresh() -> void:
 		extra_text.text = progress_text()
 	elif extra_panel.visible and extra_kind == "diplomacy":
 		extra_text.text = diplomacy_text()
+	elif extra_panel.visible and extra_kind == "government":
+		extra_text.text = government_text()
 	for i in range(_last_event, game.events.size()):
 		var e: Dictionary = game.events[i]
 		var col: String = {"warn": "#ffb060", "good": "#90e090", "bad": "#ff7070", "raid": "#ff5050"}.get(e.kind, "#d0d0d0")
@@ -295,6 +297,9 @@ func settlement_text(s: Settlement) -> String:
 		t += "Market: traded %d loads, tax %+.1f, merchant purse %d
   prices: %s
 " % [s.traded, s.trade_income, s.purse, ", ".join(pr)]
+	if s.fief:
+		t += "[color=#d0b0ff]Fief of a noble house: lord's influence %d/100%s[/color]
+" % [s.fief_influence, " — DEMANDS MORE" if s.fief_demand else ""]
 	if s.polity == 0:
 		t += "
 [url=reserve:%d:-1][-][/url] Food reserve %d mo [url=reserve:%d:1][+][/url]   " % [s.id, s.reserve_months, s.id]
@@ -438,4 +443,74 @@ func diplomacy_text() -> String:
 				t += "  [url=attack:%d]attack[/url]" % s.id
 			t += "\n"
 	t += "\n[color=#a0a0a0]Take towns by trade (influence %d+ -> they petition; build a Trading Post there), by culture (shrines and landmarks nearby, %d%% culture -> they defect) or by war (levies march, storm or besiege).[/color]\n" % [Defs.PETITION_INFLUENCE, Defs.DEFECT_SHARE * 100]
+	return t
+
+
+func government_text() -> String:
+	var p := game.player()
+	var t := "[b]Government[/b]   [url=close](close)[/url]
+"
+	var gov: Dictionary = Defs.GOVERNMENTS[p.government]
+	t += "Ruling as a [b]%s[/b]: %s
+" % [gov.name, gov.desc]
+	if p.gov_pending:
+		t += "[color=#ffd060]A new age: choose how you rule.[/color]
+"
+		for id in Defs.GOVERNMENTS:
+			var d: Dictionary = Defs.GOVERNMENTS[id]
+			var why := Estates.government_problem(game, p, id)
+			if why == "":
+				t += "  [url=gov:0:%s]%s[/url] — %s
+" % [id, d.name, d.desc]
+			else:
+				t += "  [color=#808080]%s — %s (%s)[/color]
+" % [d.name, d.desc, why]
+	if Estates.on_strike(game, p):
+		t += "[color=#ff8080]Merchants on strike for %d more months.[/color]
+" % (p.strike_until - game.tick)
+	t += "
+[b]Estates[/b] (influence · loyalty; below %d loyalty with %d%% influence they make demands)
+" % [Defs.DEMAND_LOYALTY, Defs.DEMAND_INFLUENCE]
+	for e in Defs.ESTATES:
+		if not Estates.present(game, p, e):
+			continue
+		var d := Estates.estate(p, e)
+		var col := "#90e090" if d.loyalty >= 60.0 else ("#ff7070" if d.loyalty < Defs.DEMAND_LOYALTY else "#e0e0a0")
+		t += "  %s: influence %d%% · [color=%s]loyalty %d[/color] (heading to %d)
+" % [Estates.estate_name(p, e), d.influence, col, d.loyalty, Estates.loyalty_target(game, p, e)]
+		if not d.demand.is_empty():
+			t += "    [color=#ffd060]They demand %s (%d months left):[/color] [url=grant:0:%s]grant[/url] · [url=refuse:0:%s]refuse[/url]
+" % [
+				d.demand.text, Defs.DEMAND_MONTHS - (game.tick - d.demand_tick), e, e]
+	t += "
+[b]Laws[/b]
+"
+	for id in Defs.LAWS:
+		var d: Dictionary = Defs.LAWS[id]
+		var react: Array[String] = []
+		for e in d.reactions:
+			react.append("%s %+d" % [Estates.estate_name(p, e), d.reactions[e]])
+		var why := Estates.law_problem(p, id)
+		if p.has_law(id):
+			t += "  [color=#90e090]%s[/color] — %s [url=law:0:%s]repeal[/url]
+" % [d.name, d.desc, id]
+		elif why == "":
+			t += "  %s — %s [url=law:0:%s]enact[/url] [color=#a0a0a0](%s)[/color]
+" % [d.name, d.desc, id, ", ".join(react)]
+		else:
+			t += "  [color=#808080]%s — %s (%s)[/color]
+" % [d.name, d.desc, why]
+	t += "
+[b]Fiefs[/b] [color=#a0a0a0](a fief costs no admin and holds at %d control, gives half its taxes, and its lord grows demanding)[/color]
+" % Defs.FIEF_CONTROL
+	for s in game.settlements_of(0):
+		if s.id == p.capital:
+			continue
+		if s.fief:
+			t += "  %s — lord's influence %d/100  [url=pay:%d]pay %d[/url] · [url=revoke:%d]revoke[/url]%s
+" % [s.name, s.fief_influence, s.id, Defs.FIEF_PAYOFF, s.id,
+				"  [color=#ffd060]demands more[/color]" if s.fief_demand else ""]
+		else:
+			t += "  %s — control %d  [url=fief:%d]grant as fief[/url]
+" % [s.name, s.control, s.id]
 	return t

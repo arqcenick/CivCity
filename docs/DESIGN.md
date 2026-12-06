@@ -332,7 +332,6 @@ High Medieval is the final age. The game continues as a sandbox after its landma
   - quarantine
   - grain dole
   - guild monopoly
-  - bondage / slavery (see open questions)
 
 ## 14. Living world (M6)
 
@@ -445,10 +444,9 @@ tools/         Blender render template, palette quantizer, balance report script
 - **Strategic zoom**: below a zoom threshold, the tile layers are hidden. The map is then drawn as one overview texture, one pixel per tile,
   transformed onto the isometric grid. This is cheap at any map size.
 
-**Open:**
-- **Slavery / bondage**: it was a core labor institution for this whole period. Should it be a law with its costs, or left out? This is a decision about tone. Needed by M5.
+- **Slavery / bondage**: left out of the game, as a decision about tone. No law, class or captive mechanic models it.
 
-## 22. Implementation notes (M0.5–M4)
+## 22. Implementation notes (M0.5–M5)
 
 Where the build differs from the text above, and why:
 - **Data lives in `sim/defs.gd` constants**, not JSON: typed, checked at compile time, one place to tune.
@@ -465,3 +463,17 @@ Where the build differs from the text above, and why:
   the town's food runs out). No field battles yet; marching takes route days × 3.
 - **Culture route**: your faith buildings within 60 tiles push a rival town's culture toward yours.
 - **Raids** are resolved as totals (no raider units on the map); a red marker shows where they struck.
+- **Estates (M5)** are the player's only; rivals stay totals. Influence follows each estate's economic base
+  (commons: fields, herds, camps, idle; makers: workshops, markets, trade tax; priests: faith and learning
+  buildings; elite: garrisons, a share of workers from the Bronze Age, fiefs). Loyalty drifts 6%/month toward a
+  target set by laws, government, hunger (commons), trade and needs (makers), shrines (priests), fiefs and war (elite).
+- **Demands**: an estate with 25%+ influence and loyalty under 40 asks once per 2 years. It waits 12 months;
+  not granting counts as refusing. Crises: peasant revolt (unrest, 3% flee), merchants' strike (no trade tax
+  for a year), priestly unrest, or the elite tear away your largest non-capital settlement.
+- **Government** changes only at the start of an age (the player picks in the Government panel; until then
+  the old form stays). The backing estate needs 25% influence.
+- **Fiefs**: a granted settlement costs no admin, holds at 60 control (70 under feudal monarchy), pays 50%
+  (60%) of its taxes and keeps a garrison of 5. Its lord gains 12 influence a year; at 100 they demand
+  300 wealth. Revoking angers the elite and may make the lord secede.
+- **Secession**: a non-fief settlement under 10 control for 6 months breaks away as a new polity when the
+  elite (or, before there is one, the commons) are below 40 loyalty.

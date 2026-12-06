@@ -26,7 +26,8 @@ static func step(g: Game) -> void:
 			if i != j:
 				_haul(g, markets[i], markets[j], room)
 	for s in markets:
-		_offmap(g, s, room)
+		if not g.polities[s.polity].has_law("quarantine"):
+			_offmap(g, s, room)
 
 
 ## base × clamp((target / stock)^0.7): scarce goods are dear, unwanted ones cheap.
@@ -43,6 +44,8 @@ static func price(g: Game, s: Settlement, good: String) -> float:
 static func _haul(g: Game, a: Settlement, b: Settlement, room: Dictionary) -> void:
 	var pa := g.polities[a.polity]
 	if pa.at_war.has(b.polity):
+		return
+	if a.polity != b.polity and (pa.has_law("quarantine") or g.polities[b.polity].has_law("quarantine")):
 		return
 	var r := g.routes.between(a, b)
 	if r.cap <= 0.0:
@@ -77,17 +80,28 @@ static func _haul(g: Game, a: Settlement, b: Settlement, room: Dictionary) -> vo
 
 
 ## The state's cut of merchant profit; split between both polities when trade crosses a border.
+static func tax_rate(g: Game, p: Polity) -> float:
+	if Estates.on_strike(g, p):
+		return 0.0
+	var r := Defs.TRADE_TAX * (2.0 if p.knows("coinage") else 1.0)
+	if p.has_law("market_charter"):
+		r *= 1.5
+	if p.government == "republic":
+		r *= 1.5
+	return r
+
+
 static func _tax(g: Game, a: Settlement, b: Settlement, profit: float) -> void:
 	var pa := g.polities[a.polity]
 	var pb := g.polities[b.polity]
-	var ta := profit * Defs.TRADE_TAX * (2.0 if pa.knows("coinage") else 1.0)
+	var ta := profit * tax_rate(g, pa)
 	if pa == pb:
 		pa.treasury += ta
 		a.trade_income += ta
 		return
 	pa.treasury += ta * 0.5
 	a.trade_income += ta * 0.5
-	var tb := profit * Defs.TRADE_TAX * (2.0 if pb.knows("coinage") else 1.0) * 0.5
+	var tb := profit * tax_rate(g, pb) * 0.5
 	pb.treasury += tb
 	b.trade_income += tb
 

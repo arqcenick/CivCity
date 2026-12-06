@@ -221,6 +221,8 @@ static func _culture(g: Game, s: Settlement) -> void:
 			push += Defs.CULTURE_PUSH * (3.0 if d.get("unique", false) else 1.0)
 	if push <= 0.0:
 		return
+	var me := g.player()
+	push *= (2.0 if me.has_law("tithe") else 1.0) * (1.5 if me.government == "theocracy" else 1.0)
 	Culture.mix(s, {0: 1.0}, push, 1.0)
 	if Culture.share(s, 0) >= Defs.DEFECT_SHARE:
 		g.log_event("%s's people now feel more yours than theirs: the town defects to you!" % s.name, s.center, "good")

@@ -226,6 +226,8 @@ static func _fire(g: Game) -> void:
 			g.changed[i] = true
 		elif w.level[i] > 0 and w.zone[i] != World.Zone.FARM:
 			var chance := Defs.FIRE_CHANCE_WATER if covered(g, "water", i) else Defs.FIRE_CHANCE
+			if w.owner[i] >= 0 and g.polities[g.settlements[w.owner[i]].polity].has_law("curfew"):
+				chance *= 0.5
 			if g.rng.randf() < chance * w.level[i]:
 				w.burning[i] = Defs.FIRE_MONTHS
 				g.changed[i] = true
@@ -312,6 +314,8 @@ static func recount(g: Game) -> void:
 		if not s.tile_sim:
 			continue
 		s.farm_mult = field_weight[s.id] / s.farm_jobs if s.farm_jobs > 0.0 else 1.0
+		if s.fief:
+			s.garrison += Defs.FIEF_GARRISON
 		s.walled_share = float(inside_tiles[s.id]) / housing_tiles[s.id] if housing_tiles[s.id] > 0 else 0.0
 		s.protection = maxf(s.walled_share, minf(s.garrison / 20.0, 1.0))
 

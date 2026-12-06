@@ -3,8 +3,9 @@
 A civilization city-builder from the Neolithic to the High Medieval age, played on one shared
 map of a river valley. Built with Godot 4.7 (GDScript).
 
-Status: **M4, the first playable**: a zoned capital, outposts and camps, innovations and ages
-(Neolithic → Iron), markets and off-map trade, three rival towns, diplomacy and war.
+Status: **M5**: a zoned capital, outposts and camps, innovations and ages (Neolithic → Iron),
+markets and off-map trade, three rival towns, diplomacy and war, and now estates, laws,
+government forms, fiefs and secession.
 See [docs/DESIGN.md](docs/DESIGN.md) for the design.
 
 **Play in the browser:** https://arqcenick.github.io/CivCity/ (if you see an old build, hard-refresh with Ctrl+Shift+R)
@@ -21,9 +22,12 @@ See [docs/DESIGN.md](docs/DESIGN.md) for the design.
 - **Progress** (I): innovations come from what your people do. Build the age's landmark to advance.
 - **Diplomacy** (P): gifts, trade pacts, war. Take rival towns by trade (Trading Post, influence → petition),
   by culture (shrines nearby → they defect) or by war (levies storm or besiege; then occupy, sack or vassalize).
+- **Government** (G): four estates gain influence from their trades and lose loyalty to hunger, bad laws
+  and neglect. Grant or refuse their demands, enact laws, pick a government form at each new age, and grant
+  far settlements as fiefs (no admin cost, half the taxes). Neglected towns can break away.
 
 Controls: WASD / arrows / right-drag to pan, wheel to zoom, Space pause, 1–3 speed, O overlays,
-I progress, P diplomacy, F5 save, F9 load, Esc select tool.
+I progress, P diplomacy, G government, F5 save, F9 load, Esc select tool.
 
 ## Development
 

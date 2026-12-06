@@ -51,7 +51,11 @@ var trade_income := 0.0        # state's trade tax from here last month
 var purse := 0.0
 var influence := {}            # polity id -> 0..100: how much another polity's merchants and gifts sway this town
 var unrest := 0.0              # control penalty after a conquest, decays
-var besieged := false               # merchant purse: earned off-map, spent on imports
+var besieged := false
+var fief := false              # granted to a noble: fixed control, half the taxes, no admin cost
+var fief_influence := 0.0      # the lord's power, 0..100; at 100 they demand more
+var fief_demand := false
+var low_control_months := 0    # consecutive months under Defs.SECEDE_CONTROL               # merchant purse: earned off-map, spent on imports
 var recipe_demand := {}         # recipe id -> unmet demand, guides workshop growth
 
 

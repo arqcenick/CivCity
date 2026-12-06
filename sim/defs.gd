@@ -134,6 +134,68 @@ const STORM_RATIO := 1.25           # attack must beat defence x (1 + walls) x t
 const SIEGE_MILITIA := 0.15         # of pop fights when besieged
 const WAR_MIN_MONTHS := 12          # before the AI considers peace while not losing
 
+# --- Estates, laws and government (M5) ----------------------------------------------
+const ESTATES := ["commons", "makers", "priests", "elite"]
+## Names by age (Neolithic .. High Medieval).
+const ESTATE_NAMES := {
+	"commons": ["Kin", "Commoners", "Commoners", "Peasants", "Peasants"],
+	"makers": ["Makers", "Craftsmen", "Merchants", "Burghers", "Burghers"],
+	"priests": ["Elders", "Priesthood", "Priesthood", "Clergy", "Clergy"],
+	"elite": ["Chieftains", "Aristocracy", "Aristocracy", "Nobility", "Nobility"],
+}
+const LOYALTY_DRIFT := 0.06          # per month toward the target
+const DEMAND_INFLUENCE := 25.0       # an estate this influential...
+const DEMAND_LOYALTY := 40.0         # ...and this unhappy makes demands
+const DEMAND_COOLDOWN := 24          # months between demands of one estate
+const DEMAND_MONTHS := 12            # unanswered demands count as refused
+const CRISIS_MONTHS := 12
+const GRANT_LOYALTY := 25.0
+const SECEDE_CONTROL := 10.0
+const SECEDE_MONTHS := 6
+## What each estate asks for when unhappy: a law to enact or a payment.
+const DEMANDS := {
+	"commons": {"law": "grain_dole", "text": "a grain dole"},
+	"makers": {"law": "market_charter", "alt_wealth": 250.0, "text": "a market charter"},
+	"priests": {"law": "tithe", "text": "a tithe"},
+	"elite": {"wealth": 300.0, "text": "gifts of land and silver (300 wealth)"},
+}
+const CRISES := {
+	"commons": "Peasant revolt: unrest everywhere, people flee.",
+	"makers": "Merchants' tax strike: taxes and trade tax fall for a year.",
+	"priests": "Priestly unrest: control falls for a year.",
+	"elite": "The elite revolt: a town breaks away.",
+}
+
+## Laws: reactions = loyalty change per estate while the law stands. Effects are in the code
+## that checks Polity.has_law(id).
+const LAWS := {
+	"corvee": {"name": "Corvée", "desc": "Labour duty: roads and walls cost half the wealth.", "reactions": {"commons": -12.0, "elite": 5.0}},
+	"tithe": {"name": "Tithe", "desc": "A tenth of taxes to the temples: culture spreads twice as fast.", "reactions": {"priests": 15.0, "commons": -5.0, "makers": -5.0}},
+	"conscription": {"name": "Conscription", "desc": "Levies take 45% of workers instead of 30%.", "reactions": {"commons": -10.0, "elite": 8.0}},
+	"market_charter": {"name": "Market Charter", "desc": "Trade tax +50%.", "requires": "trade", "reactions": {"makers": 15.0, "elite": -5.0}},
+	"curfew": {"name": "Curfew", "desc": "Half the fires, +5 control. Costs 1 wealth/month per settlement.", "reactions": {"commons": -5.0, "makers": -8.0}},
+	"quarantine": {"name": "Quarantine", "desc": "No off-map or cross-border trade.", "reactions": {"makers": -15.0, "priests": 5.0}},
+	"grain_dole": {"name": "Grain Dole", "desc": "Food handed out: +0.1 food per person per month, +5 control.", "reactions": {"commons": 15.0, "elite": -5.0}},
+	"guild_monopoly": {"name": "Guild Monopoly", "desc": "Workshops make 15% more.", "min_age": 2, "reactions": {"makers": 10.0, "commons": -5.0}},
+}
+## Governments: backed_by = an estate that must hold this much influence to choose it.
+const GOVERNMENTS := {
+	"chiefdom": {"name": "Chiefdom", "desc": "Rule by the eldest kin. No bonuses.", "backed_by": "", "reactions": {}},
+	"kingship": {"name": "Kingship", "desc": "+1 admin capacity, levies +0.1 quality.", "backed_by": "elite", "reactions": {"elite": 10.0, "makers": -5.0}},
+	"theocracy": {"name": "Theocracy", "desc": "+25% learning, culture spreads faster.", "backed_by": "priests", "reactions": {"priests": 15.0, "makers": -5.0}},
+	"republic": {"name": "Oligarchic Republic", "desc": "Trade tax +50%, -5 control.", "backed_by": "makers", "reactions": {"makers": 15.0, "elite": -10.0}},
+	"feudal": {"name": "Feudal Monarchy", "desc": "Fiefs hold at 70 control and pay 60% of taxes.", "backed_by": "elite", "min_age": 3, "reactions": {"elite": 15.0, "commons": -5.0}},
+}
+const GOV_BACKING := 25.0
+
+# --- Fiefs ----------------------------------------------------------------------
+const FIEF_CONTROL := 60.0
+const FIEF_TAX := 0.5                # share of a fief's taxes you receive
+const FIEF_GARRISON := 5.0
+const FIEF_INFLUENCE_PER_YEAR := 12.0
+const FIEF_PAYOFF := 300.0           # wealth to settle a full fief's demands
+const FIEF_PAYOFF_RESET := 30.0
+
 # --- Raids ------------------------------------------------------------------
 const RAID_MONTHS := [3, 4, 5, 6, 7, 8]   # Apr..Sep
 const RAID_START_TICK := 21               # first raiding season: year 2
