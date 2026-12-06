@@ -46,6 +46,8 @@ func _ready() -> void:
 		var xy: PackedStringArray = args.at.split(",")
 		cam.position = map_view.ground.map_to_local(Vector2i(int(xy[0]), int(xy[1])))
 	_set_speed(0 if args.has("shot") else 1)
+	if args.has("cmd"):
+		_command(args.cmd)
 	if args.has("bench"):
 		_run_bench()
 	elif args.has("shot"):
@@ -107,13 +109,13 @@ At least %d tiles from other settlements. Admin %d/%d." % [
 		var d: Dictionary = Defs.BUILDINGS[type]
 		if d.get("center", false):
 			continue
-		var req: String = d.get("requires", "")
 		var text := "%s — %s, upkeep %.1f/mo" % [d.name, _cost_text(d.cost), d.get("upkeep", 0.0)]
 		if d.has("desc"):
 			text += "\n" + d.desc
-		if not p.knows(req):
-			text += "\nNeeds " + req.capitalize()
-		out[type] = [text, p.knows(req) and game.can_pay(0, d.cost)]
+		var why := game.build_problem(type)
+		if why != "":
+			text += "\n" + why.capitalize()
+		out[type] = [text, why == ""]
 	return out
 
 
@@ -151,6 +153,13 @@ func _command(name: String) -> void:
 			var g := Game.new(WorldGen.generate(int(args.get("size", 384)), randi() % 1000000), randi())
 			g.start_new()
 			_set_game(g)
+		"progress":
+			if ui.extra_panel.visible and ui.extra_kind == "progress":
+				ui.hide_extra()
+			else:
+				ui.show_extra(ui.progress_text(), "progress")
+		"close":
+			ui.hide_extra()
 		"overlay":
 			overlay_index = (overlay_index + 1) % MapView.OVERLAYS.size()
 			map_view.set_overlay(MapView.OVERLAYS[overlay_index])
@@ -159,9 +168,15 @@ func _command(name: String) -> void:
 			_settlement_command(name)
 
 
-## Links in the settlement panel: "promote:<id>", "reserve:<id>:<delta>", "priority:<id>".
+## Links in panels: "promote:<id>", "reserve:<id>:<delta>", "priority:<id>", "patron:<innovation>".: "promote:<id>", "reserve:<id>:<delta>", "priority:<id>".
 func _settlement_command(name: String) -> void:
 	var parts := name.split(":")
+	if parts[0] == "patron" and parts.size() == 2:
+		var why := Progress.patronize(game, game.player(), parts[1])
+		ui.show_toast("Patronage granted." if why == "" else "Can't: " + why)
+		ui.show_extra(ui.progress_text(), "progress")
+		_after_change()
+		return
 	if parts.size() < 2 or not parts[1].is_valid_int():
 		return
 	var s := game.settlements[int(parts[1])]
@@ -206,6 +221,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			KEY_F5: _command("save")
 			KEY_F9: _command("load")
 			KEY_O: _command("overlay")
+			KEY_I: _command("progress")
 			KEY_ESCAPE:
 				_select_tool({"key": "select", "kind": "select", "arg": ""})
 				ui.hide_extra()
@@ -392,6 +408,13 @@ func _demo_town(g: Game) -> void:
 	for dx in range(-12, 13):
 		ring.append(c + Vector2i(dx, 7))
 	g.wall_cells(ring, 1)
+	for type in ["claypit", "quarry", "lumber"]:
+		var done := false
+		for r in range(4, 22):
+			for dx in range(-r, r + 1):
+				for dy in [-r, r]:
+					if not done and g.place(type, c + Vector2i(dx, dy)) >= 0:
+						done = true
 	g.settlements[0].pop = 120.0
 	g.player().treasury = 2000.0
 	for r in range(35, 60):

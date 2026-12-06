@@ -42,6 +42,59 @@ const SETTLEMENT_NAMES := ["Ashford", "Brennig", "Caldor", "Dunmere", "Eskby", "
 	"Ivelde", "Jorvan", "Kelda", "Lindum", "Morrow", "Nethby", "Oswin", "Penmar", "Rathe", "Selby", "Tarn",
 	"Ulmen", "Varrow", "Wendle", "Yarrow"]
 
+# --- Innovations and ages ------------------------------------------------------
+## driver = activity that advances it, measured per person (see Progress.activity);
+## a list means the best of them counts. cost = points; a driver at its norm gives ~1 point/month.
+const INNOVATIONS := {
+	# Neolithic
+	"pottery": {"name": "Pottery", "age": 0, "cost": 24.0, "driver": ["clay"], "desc": "Workshops make pottery from clay."},
+	"weaving": {"name": "Weaving", "age": 0, "cost": 24.0, "driver": ["wool"], "desc": "Workshops weave cloth from wool."},
+	"irrigation": {"name": "Irrigation", "age": 0, "cost": 30.0, "driver": ["farm"], "desc": "+20% harvests."},
+	"mining": {"name": "Mining", "age": 0, "cost": 24.0, "driver": ["stone"], "desc": "Ore and tin mines."},
+	"copper_working": {"name": "Copper Working", "age": 0, "cost": 30.0, "needs": ["mining"], "driver": ["ore"], "desc": "+50% tool making."},
+	"sailing": {"name": "Sailing", "age": 0, "cost": 30.0, "driver": ["fish", "trade"], "desc": "Docks carry twice as much."},
+	"trade": {"name": "Trade", "age": 0, "cost": 30.0, "driver": ["goods", "trade"], "desc": "Market zones, merchants and off-map trade."},
+	# Bronze Age
+	"bronze_working": {"name": "Bronze Working", "age": 1, "cost": 40.0, "needs": ["copper_working"], "driver": ["tin", "ore"], "desc": "Bronze, weapons and luxuries."},
+	"writing": {"name": "Writing", "age": 1, "cost": 40.0, "driver": ["learning", "trade"], "desc": "+1 admin capacity."},
+	"plough": {"name": "Plough", "age": 1, "cost": 40.0, "needs": ["irrigation"], "driver": ["farm"], "desc": "+30% harvests."},
+	"masonry": {"name": "Masonry", "age": 1, "cost": 40.0, "driver": ["stone"], "desc": "Roads and stone walls."},
+	"horse_riding": {"name": "Horse Riding", "age": 1, "cost": 40.0, "driver": ["herd"], "desc": "Faster armies (M4)."},
+	"calendar": {"name": "Calendar", "age": 1, "cost": 40.0, "driver": ["learning", "farm"], "desc": "+10% harvests."},
+	# Iron Age
+	"iron_working": {"name": "Iron Working", "age": 2, "cost": 60.0, "needs": ["bronze_working"], "driver": ["ore"], "desc": "+50% tool making; iron weapons."},
+	"coinage": {"name": "Coinage", "age": 2, "cost": 60.0, "needs": ["trade"], "driver": ["trade"], "desc": "No tribute loss on taxes; trade tax doubled."},
+	"paved_roads": {"name": "Paved Roads", "age": 2, "cost": 60.0, "needs": ["masonry"], "driver": ["stone", "trade"], "desc": "Paved roads."},
+	"aqueducts": {"name": "Aqueducts", "age": 2, "cost": 60.0, "needs": ["masonry"], "driver": ["learning"], "desc": "Wells water twice as far."},
+	"philosophy": {"name": "Philosophy", "age": 2, "cost": 60.0, "needs": ["writing"], "driver": ["learning"], "desc": "+50% learning."},
+	"two_field": {"name": "Two-field Rotation", "age": 2, "cost": 60.0, "needs": ["plough"], "driver": ["farm"], "desc": "+20% harvests."},
+}
+## Per-person monthly activity that counts as "at norm" for each driver.
+const DRIVER_NORM := {"farm": 0.25, "herd": 0.08, "clay": 0.05, "wool": 0.02, "stone": 0.04, "ore": 0.03, "tin": 0.015,
+	"fish": 0.05, "goods": 0.05, "trade": 0.05, "learning": 0.01}
+const DRIVER_FLOOR := 0.3         # every available innovation creeps forward a little
+const DIFFUSION := 0.3            # points/month per neighbour that knows it (x2 with a trade pact)
+const OFFMAP_DIFFUSION := 0.01    # points per load traded off-map, for innovations up to one age ahead
+const PATRONAGE_COST := 80.0      # wealth, x (1 + uses this age)
+const PATRONAGE_SHARE := 0.35     # of the innovation's cost
+const AGE_KEYS := 4               # innovations of the current age needed to advance
+const AGE_MIN_POP := [300, 1000, 3000, 8000]  # to leave age k
+const LANDMARKS := ["stones", "temple", "forum", "", ""]  # built in age k to leave it
+
+# --- Markets and trade -----------------------------------------------------------
+const MARKET_LOADS_PER_JOB := 8.0  # loads a market job handles per month
+const PRICE_MIN := 0.2
+const PRICE_MAX := 8.0
+const HAUL_COST_PER_DAY := 0.03    # x base price per load per travel day
+const TRADE_TAX := 0.15            # of merchant profit, to the state (x2 with Coinage)
+const OFFMAP_CAP := 40.0           # loads per month per edge link
+## Off-map partners: what they sell (at base x OFFMAP_SELL) and buy (anything, at base x OFFMAP_BUY).
+const OFFMAP_SELL := 1.4
+const OFFMAP_BUY := 0.7
+const OFFMAP_GOODS := {"mountain_pass": ["ore", "tin", "wool"], "river_mouth": ["luxuries", "cloth", "pottery", "tin"],
+	"road": ["tools", "bronze", "wool"]}
+const OFFMAP_NAMES := {"mountain_pass": "Highland traders", "river_mouth": "Sea traders", "road": "Caravans"}
+
 # --- Raids ------------------------------------------------------------------
 const RAID_MONTHS := [3, 4, 5, 6, 7, 8]   # Apr..Sep
 const RAID_START_TICK := 21               # first raiding season: year 2
@@ -156,6 +209,12 @@ const BUILDINGS := {
 		"desc": "+2 admin capacity; the settlement becomes a control hub for its neighbours."},
 	"dock": {"name": "Dock", "size": 1, "cost": {"wealth": 60.0, "wood": 30.0}, "site": "river", "upkeep": 0.5,
 		"desc": "Goods travel by river between settlements that both have a dock."},
+	# Landmarks: one per polity; the age's landmark is needed to advance (Defs.LANDMARKS).
+	"stones": {"name": "Standing Stones", "size": 3, "cost": {"wealth": 300.0, "stone": 120.0}, "radius": 14, "effect": "faith",
+		"upkeep": 1.0, "unique": true, "group": "Landmarks", "desc": "Neolithic landmark: needed to enter the Bronze Age."},
+	"temple": {"name": "Great Temple", "size": 3, "cost": {"wealth": 800.0, "stone": 300.0, "bronze": 40.0}, "radius": 18,
+		"effect": "faith", "learning": 3.0, "upkeep": 3.0, "unique": true, "min_age": 1, "group": "Landmarks",
+		"desc": "Bronze Age landmark: needed to enter the Iron Age."},
 	# Extraction camps: outside = may stand beyond the settlement radius (within 25 tiles); housing = worker huts.
 	"lumber": {"name": "Lumber Camp", "short": "Lumber", "size": 1, "cost": {"wealth": 30.0}, "outside": true, "site": "forest",
 		"extract": "wood", "jobs": 10.0, "housing": 10.0, "upkeep": 0.3, "group": "Camps"},
@@ -189,6 +248,8 @@ const BLOCK_STYLE := {
 	"mine": [0.5, 9, Color(0.35, 0.3, 0.28), Color(0.25, 0.22, 0.2)],
 	"tinmine": [0.5, 9, Color(0.35, 0.3, 0.28), Color(0.6, 0.62, 0.7)],
 	"fishery": [0.5, 6, Color(0.5, 0.4, 0.28), Color(0.35, 0.55, 0.7)],
+	"stones": [0.5, 22, Color(0.6, 0.6, 0.58), Color(0.5, 0.5, 0.48)],
+	"temple": [0.85, 26, Color(0.85, 0.8, 0.65), Color(0.75, 0.45, 0.25)],
 	"wall": [0.9, 9, Color(0.45, 0.33, 0.2), Color(0.55, 0.42, 0.25)],
 	"wall2": [0.95, 12, Color(0.62, 0.6, 0.56), Color(0.7, 0.68, 0.64)],
 }

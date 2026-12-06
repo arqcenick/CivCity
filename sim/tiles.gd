@@ -46,6 +46,8 @@ static func recompute_coverage(g: Game) -> void:
 		var a: PackedByteArray = maps[d.effect]
 		var centre: Vector2 = Vector2(b.pos) + Vector2.ONE * (d.size - 1) * 0.5
 		var r: int = d.radius
+		if d.effect == "water" and g.polities[b.polity].knows("aqueducts"):
+			r *= 2
 		for dy in range(-r - 1, r + 2):
 			for dx in range(-r - 1, r + 2):
 				var c := Vector2i(roundi(centre.x) + dx, roundi(centre.y) + dy)

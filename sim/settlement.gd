@@ -44,6 +44,11 @@ var control := 50.0
 var control_terms := {}
 var tax_last := 0.0
 var demand := {"housing": 0.0, "farm": 0.0, "workshop": 0.0, "market": 0.0}
+var prices := {}               # good -> price, for settlements with a market
+var traded := 0.0              # loads bought + sold by merchants last month
+var imported := {}             # good -> loads brought in by merchants last month
+var trade_income := 0.0        # state's trade tax from here last month
+var purse := 0.0               # merchant purse: earned off-map, spent on imports
 var recipe_demand := {}         # recipe id -> unmet demand, guides workshop growth
 
 

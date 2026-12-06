@@ -51,7 +51,11 @@ static func _produce(g: Game, s: Settlement, harvest: bool) -> void:
 		var n := minf(free, s.extract_jobs[good])
 		free -= n
 		miners += n
-		_gain(s, good, n * Defs.EXTRACT_RATE[good])
+		var out: float = n * Defs.EXTRACT_RATE[good]
+		if good == "food":
+			out *= 1.5 if p.knows("sailing") else 1.0
+			s.produced["fish"] = s.produced.get("fish", 0.0) + out
+		_gain(s, good, out)
 	s.employed["extract"] = miners
 
 	var crafters := 0.0

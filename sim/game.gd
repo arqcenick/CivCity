@@ -21,6 +21,7 @@ var cover := {}                 # effect -> PackedByteArray (see Tiles.COVER_EFF
 var cover_dirty := true
 var wall_dirty := false
 var river_water := PackedByteArray()
+var offmap_routes := {}         # Vector2i(settlement, edge link) -> route (cache)
 
 
 func _init(w: World, game_seed: int) -> void:
@@ -95,10 +96,12 @@ func step() -> void:
 	flows.clear()
 	Economy.produce(self)
 	Logistics.porters(self)
+	Trade.step(self)
 	Economy.consume(self)
 	Economy.population(self)
 	Governance.update(self)
 	Economy.taxes(self)
+	Progress.step(self)
 	Raids.step(self)
 	Tiles.step(self)
 	routes.refresh()
@@ -291,6 +294,21 @@ func bulldoze(cells: Array[Vector2i]) -> int:
 
 
 
+## "" if the polity could build `type` somewhere (knowledge, age, uniqueness, cost), else the reason.
+func build_problem(type: String, pid := 0) -> String:
+	var d: Dictionary = Defs.BUILDINGS[type]
+	var p := polities[pid]
+	if not p.knows(d.get("requires", "")):
+		return "needs %s" % Defs.INNOVATIONS[d.requires].name
+	if p.age < d.get("min_age", 0):
+		return "needs the %s" % Defs.AGE_NAMES[d.min_age]
+	if d.get("unique", false) and Buildings.count(self, pid, type) > 0:
+		return "you already have one"
+	if not can_pay(pid, d.cost):
+		return "can't afford"
+	return ""
+
+
 ## "" if the player may place `type` with its top-left corner at c, else the reason.
 func place_problem(type: String, c: Vector2i, pid := 0) -> String:
 	var d: Dictionary = Defs.BUILDINGS[type]
@@ -320,7 +338,11 @@ func place_problem(type: String, c: Vector2i, pid := 0) -> String:
 		return "needs a %s or larger" % Defs.TIER_NAMES[d.min_tier]
 	elif d.get("not_capital", false) and s.id == polities[pid].capital:
 		return "not in the capital"
-	elif d.get("one_per_settlement", false) and Buildings.count_at(self, s.id, type) > 0:
+	if d.get("unique", false) and Buildings.count(self, pid, type) > 0:
+		return "you already have one"
+	if polities[pid].age < d.get("min_age", 0):
+		return "needs the %s" % Defs.AGE_NAMES[d.min_age]
+	if s != null and d.get("one_per_settlement", false) and Buildings.count_at(self, s.id, type) > 0:
 		return "already has one"
 	var site: String = d.get("site", "")
 	if site != "" and not _site_ok(site, c, size):

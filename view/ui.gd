@@ -22,6 +22,7 @@ var speed_buttons: Array[Button] = []
 var extra_panel: PanelContainer  # innovations / diplomacy (filled by later milestones)
 var extra_text: RichTextLabel
 var current_tool := "select"
+var extra_kind := ""
 var _toast_left := 0.0
 var _last_event := 0
 
@@ -51,7 +52,7 @@ func _ready() -> void:
 		b.pressed.connect(func() -> void: speed_selected.emit(k))
 		hb.add_child(b)
 		speed_buttons.append(b)
-	for c in [["Overlay", "overlay", "Cycle overlays: territory, water, storehouses, shrines, guards (O)"],
+	for c in [["Progress", "progress", "Innovations and ages (I)"], ["Overlay", "overlay", "Cycle overlays: territory, water, storehouses, shrines, guards (O)"],
 			["Save", "save", "Save (F5)"], ["Load", "load", "Load (F9)"], ["New map", "new", "Start a new game on a new map"]]:
 		var b := Button.new()
 		b.text = c[0]
@@ -237,6 +238,8 @@ func refresh() -> void:
 	if selected != null:
 		info.text = settlement_text(selected)
 	demand_bars.queue_redraw()
+	if extra_panel.visible and extra_kind == "progress":
+		extra_text.text = progress_text()
 	for i in range(_last_event, game.events.size()):
 		var e: Dictionary = game.events[i]
 		var col: String = {"warn": "#ffb060", "good": "#90e090", "bad": "#ff7070", "raid": "#ff5050"}.get(e.kind, "#d0d0d0")
@@ -282,6 +285,14 @@ func settlement_text(s: Settlement) -> String:
 	t += "Defence %d (garrison %d, walls %d%%, militia)  ·  raid risk %.1f%%/mo in season
 " % [Raids.defence(s), s.garrison,
 		s.walled_share * 100, Raids.chance(game, s) * 100]
+	if not s.prices.is_empty() or s.traded > 0.0 or s.purse > 0.0:
+		var pr: Array[String] = []
+		for good in ["food", "wood", "stone", "tools", "pottery", "cloth", "tin", "bronze"]:
+			if s.prices.has(good):
+				pr.append("%s %.1f" % [good, s.prices[good]])
+		t += "Market: traded %d loads, tax %+.1f, merchant purse %d
+  prices: %s
+" % [s.traded, s.trade_income, s.purse, ", ".join(pr)]
 	if s.polity == 0:
 		t += "
 [url=reserve:%d:-1][−][/url] Food reserve %d mo [url=reserve:%d:1][+][/url]   " % [s.id, s.reserve_months, s.id]
@@ -319,10 +330,63 @@ func actions_box() -> HFlowContainer:
 	return info.get_parent().get_node("Actions")
 
 
-func show_extra(bbcode: String) -> void:
+func show_extra(bbcode: String, kind := "") -> void:
+	extra_kind = kind
 	extra_text.text = bbcode
 	extra_panel.visible = true
 
 
 func hide_extra() -> void:
 	extra_panel.visible = false
+
+
+func progress_text() -> String:
+	var p := game.player()
+	var t := "[b]%s[/b]   [url=close](close)[/url]
+" % Defs.AGE_NAMES[p.age]
+	var missing := Progress.age_missing(game, p)
+	if missing.is_empty() or missing[0].begins_with("the last"):
+		t += "[color=#a0a0a0]%s[/color]
+" % ("Ready to advance." if missing.is_empty() else "This is the last age in this version.")
+	else:
+		t += "To enter the %s: [color=#ffb060]%s[/color]
+" % [Defs.AGE_NAMES[p.age + 1], ", ".join(missing)]
+	t += "Innovations come from what your people do (per person). Patronage costs %d wealth now.
+" % Progress.patronage_cost(p)
+	var act := Progress.activity(game, p)
+	for age in range(0, mini(p.age + 2, Defs.AGE_NAMES.size())):
+		var any := false
+		for id in Defs.INNOVATIONS:
+			any = any or Defs.INNOVATIONS[id].age == age
+		if not any:
+			continue
+		t += "
+[b]%s[/b]
+" % Defs.AGE_NAMES[age]
+		for id in Defs.INNOVATIONS:
+			var d: Dictionary = Defs.INNOVATIONS[id]
+			if d.age != age:
+				continue
+			if p.knows(id):
+				t += "[color=#90e090]✓ %s[/color] — %s
+" % [d.name, d.desc]
+			elif Progress.available(p, id):
+				var pts: float = p.progress.get(id, 0.0)
+				var r := Progress.rate(game, p, id, act)
+				var drivers: Array[String] = []
+				for k in d.driver:
+					drivers.append(k)
+				t += "%s  %d%%  (+%.1f/mo, ~%d mo; driven by %s)  [url=patron:%s]patronize[/url]
+    [color=#a0a0a0]%s[/color]
+" % [
+					d.name, pts / d.cost * 100, r, ceili((d.cost - pts) / maxf(r, 0.01)), "/".join(drivers), id, d.desc]
+			else:
+				var why: Array[String] = []
+				if d.age > p.age:
+					why.append(Defs.AGE_NAMES[d.age])
+				for n in d.get("needs", []):
+					if not p.knows(n):
+						why.append(Defs.INNOVATIONS[n].name)
+				t += "[color=#707070]%s — needs %s[/color]
+" % [d.name, ", ".join(why)]
+	return t
