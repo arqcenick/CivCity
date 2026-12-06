@@ -24,7 +24,10 @@ var estates := {}         # estate -> {influence, loyalty, bonus, demand, ...} (
 var laws := {}            # law id -> true
 var government := "chiefdom"
 var gov_pending := false  # may choose a new government (at the start of an age)
-var strike_until := -1    # merchants' tax strike   # loads traded with off-map partners last month
+var strike_until := -1    # merchants' tax strike
+var religion := "old"     # see Religion
+var traditions := {}      # tradition id -> true (see Traditions)
+var tradition_pending := false  # may choose a tradition (at the start of an age)
 var alive := true
 
 

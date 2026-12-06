@@ -12,6 +12,7 @@ var pop := 0.0
 var stock := {}                 # good -> amount
 var crop := 0.0                 # food growing in the fields, delivered at harvest
 var culture := {}               # polity id -> share (0..1)
+var faith := {"old": 1.0}       # religion id -> share (see Religion)
 var abandoned := false
 var tile_sim := true            # false: rival town, grown as totals and stamped onto the map
 

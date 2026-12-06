@@ -27,6 +27,10 @@ var pending_capture: Array = []   # settlement ids the player took and must deci
 var petitions: Array = []         # settlement ids asking to join the player
 var game_over := false
 var plague := {}               # {eta: months} while news of a plague is spreading
+var scenario := "valley"       # Defs.SCENARIOS id
+var outcome := ""              # "won" / "lost" once the scenario is decided
+var peaceful_gains := 0        # towns won by petition or defection
+var creed_tick := -1           # when the Creed reached the valley (-1: not yet)
 var offmap_routes := {}         # Vector2i(settlement, edge link) -> route (cache)
 
 
@@ -108,6 +112,7 @@ func step() -> void:
 	Ecology.step(self)
 	Health.step(self)
 	Culture.step(self)
+	Religion.step(self)
 	Governance.update(self)
 	Economy.taxes(self)
 	Progress.step(self)
@@ -117,6 +122,7 @@ func step() -> void:
 	Raids.step(self)
 	Tiles.step(self)
 	routes.refresh()
+	Scenarios.check(self)
 	tick += 1
 
 
@@ -314,6 +320,8 @@ func build_problem(type: String, pid := 0) -> String:
 	var p := polities[pid]
 	if not p.knows(d.get("requires", "")):
 		return "needs %s" % Defs.INNOVATIONS[d.requires].name
+	if d.has("religion") and p.religion != d.religion:
+		return "needs %s as your faith" % Defs.RELIGIONS[d.religion]
 	if p.age < d.get("min_age", 0):
 		return "needs the %s" % Defs.AGE_NAMES[d.min_age]
 	if d.get("unique", false) and Buildings.count(self, pid, type) > 0:
@@ -363,6 +371,8 @@ func place_problem(type: String, c: Vector2i, pid := 0) -> String:
 		return "you already have one"
 	if polities[pid].age < d.get("min_age", 0):
 		return "needs the %s" % Defs.AGE_NAMES[d.min_age]
+	if d.has("religion") and polities[pid].religion != d.religion:
+		return "needs %s as your faith" % Defs.RELIGIONS[d.religion]
 	if s != null and d.get("one_per_settlement", false) and Buildings.count_at(self, s.id, type) > 0:
 		return "already has one"
 	var site: String = d.get("site", "")
@@ -642,6 +652,7 @@ func secede(s: Settlement) -> Polity:
 	p.personality = Defs.PERSONALITIES[rng.randi_range(0, Defs.PERSONALITIES.size() - 1)]
 	p.known = old.known.duplicate()
 	p.age = old.age
+	p.religion = old.religion
 	p.treasury = 100.0
 	for q in polities:
 		if q != p:
@@ -657,7 +668,8 @@ func secede(s: Settlement) -> Polity:
 
 ## Extra state from later systems goes through these two hooks.
 func save_extra() -> Dictionary:
-	return {"armies": armies, "next_army": next_army, "pending_capture": pending_capture, "petitions": petitions, "game_over": game_over, "plague": plague}
+	return {"armies": armies, "next_army": next_army, "pending_capture": pending_capture, "petitions": petitions, "game_over": game_over, "plague": plague,
+		"scenario": scenario, "outcome": outcome, "peaceful_gains": peaceful_gains, "creed_tick": creed_tick}
 
 
 func load_extra(d: Dictionary) -> void:
@@ -667,3 +679,7 @@ func load_extra(d: Dictionary) -> void:
 	petitions = d.get("petitions", [])
 	game_over = d.get("game_over", false)
 	plague = d.get("plague", {})
+	scenario = d.get("scenario", "valley")
+	outcome = d.get("outcome", "")
+	peaceful_gains = d.get("peaceful_gains", 0)
+	creed_tick = d.get("creed_tick", -1)

@@ -5,9 +5,9 @@ extends Node2D
 ## refresh() redraws only the tiles the sim marked in game.changed.
 
 const STRATEGIC_ZOOM := 0.3
-const OVERLAYS := ["", "territory", "water", "store", "faith", "guard", "health", "flood"]
+const OVERLAYS := ["", "territory", "water", "store", "faith", "guard", "health", "flood", "mill"]
 const OVERLAY_COLORS := {"health": Color(0.3, 0.9, 0.5, 0.45), "water": Color(0.2, 0.5, 1.0, 0.45), "store": Color(0.95, 0.7, 0.2, 0.45),
-	"faith": Color(0.8, 0.4, 0.9, 0.45), "guard": Color(0.9, 0.25, 0.2, 0.45)}
+	"faith": Color(0.8, 0.4, 0.9, 0.45), "guard": Color(0.9, 0.25, 0.2, 0.45), "mill": Color(0.95, 0.9, 0.4, 0.45)}
 
 var game: Game
 var world: World

@@ -44,7 +44,7 @@ static func _progress(g: Game, s: Settlement) -> void:
 	var spread := Defs.INFECTION * (1.3 - s.health) * (0.5 + 0.5 * s.virulence)
 	var grown := maxf(0.0, s.sick * (1.0 - s.sick - s.immunity) * spread)
 	var recovered := s.sick * Defs.RECOVERY
-	var dead := s.pop * s.sick * Defs.SICK_DEATHS * s.virulence
+	var dead := s.pop * s.sick * Defs.SICK_DEATHS * s.virulence * (0.5 if g.polities[s.polity].traditions.has("hardy_folk") else 1.0)
 	s.pop = maxf(s.pop - dead, 0.0)
 	s.sick_dead += dead
 	s.immunity = minf(1.0, s.immunity + recovered)

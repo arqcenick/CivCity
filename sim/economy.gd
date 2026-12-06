@@ -128,7 +128,7 @@ static func population(g: Game) -> void:
 		# births need food to last until the next harvest, settlers also need the reserve.
 		var food := s.get_stock("food")
 		if s.food_shortfall > 0.0:
-			s.pop -= s.pop * s.food_shortfall * Defs.FAMINE_LOSS
+			s.pop -= s.pop * s.food_shortfall * Defs.FAMINE_LOSS * (0.5 if g.polities[s.polity].traditions.has("hardy_folk") else 1.0)
 		elif fed[s.polity] and food >= Logistics.target(g, s, "food", true):
 			s.pop += s.pop * Defs.BIRTH_RATE
 		s.attractiveness = attractiveness(s)

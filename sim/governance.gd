@@ -13,6 +13,9 @@ static func admin_capacity(g: Game, p: Polity) -> int:
 	cap += 2 * Buildings.count(g, p.id, "seat")
 	if p.government == "kingship":
 		cap += 1
+	if p.knows("bookkeeping"):
+		cap += 1
+	cap += Buildings.count(g, p.id, "forum")
 	return cap
 
 
@@ -52,6 +55,8 @@ static func update(g: Game) -> void:
 				"admin": -Defs.CONTROL_ADMIN_OVER * over,
 				"unrest": -s.unrest,
 			}
+			if g.creed_tick >= 0:
+				t["faith"] = -Defs.CONTROL_FAITH * (1.0 - Religion.share(s, p.religion))
 			if p.is_player:
 				var law := 0.0
 				if p.has_law("curfew"): law += 5.0

@@ -80,7 +80,8 @@ static func _move(g: Game, group: Array[Settlement], good: String, urgent: bool,
 			var key := Vector2i(mini(src.id, s.id), maxi(src.id, s.id))
 			# Food spoils on the way, so porters send extra to make the wanted amount arrive.
 			var keep: float = maxf(0.05, 1.0 - r.loss * r.days) if good == "food" else 1.0
-			var amount := minf(minf(want[s] / keep, spare[src]), r.cap - used.get(key, 0.0))
+			var cap: float = r.cap * (1.5 if g.polities[s.polity].knows("horse_collar") else 1.0)
+			var amount := minf(minf(want[s] / keep, spare[src]), cap - used.get(key, 0.0))
 			if amount <= 0.0:
 				continue
 			src.add(good, -amount)

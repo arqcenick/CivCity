@@ -90,7 +90,7 @@ only when admin capacity and roads can hold them.
 ## 5. People
 
 Population per settlement is counted per **class**, plus **culture shares** stored as a separate map
-(not a cross-product). Religion is deferred (§16).
+(not a cross-product). Faith shares are a second map of the same kind (M7, §22).
 
 ### Classes (renamed per age; the names live in the data files)
 | Role | Neolithic | Bronze / Iron | Medieval |
@@ -368,21 +368,19 @@ High Medieval is the final age. The game continues as a sandbox after its landma
 
 **First playable (through M4)**: three ages (Neolithic → Iron), culture without religion, levies and retinues.
 
-**Deferred until after the first playable**:
-- religion
-- identity meters and traditions
+**Deferred until after the first playable**: religion, traditions, scenarios and the Early and High Medieval
+ages are in since M7. Still out:
 - royal marriages and claims
 - professional armies
 - fish stocks
 - soil fertility per tile
-- scenarios
-- the Early and High Medieval ages
+- erosion of cleared hills
 
 ## 17. Goals
 
 - **Sandbox**: play to the end of High Medieval. Score: population, prestige, wealth, landmarks, settlements.
 - **Defeat**: you lose your last settlement.
-- **Scenarios**: later (§16).
+- **Scenarios** (M7): four start setups with a goal and an optional deadline (§22).
 
 ## 18. Technical architecture (Godot 4.7, GDScript)
 
@@ -446,7 +444,7 @@ tools/         Blender render template, palette quantizer, balance report script
 
 - **Slavery / bondage**: left out of the game, as a decision about tone. No law, class or captive mechanic models it.
 
-## 22. Implementation notes (M0.5–M6)
+## 22. Implementation notes (M0.5–M7)
 
 Where the build differs from the text above, and why:
 - **Data lives in `sim/defs.gd` constants**, not JSON: typed, checked at compile time, one place to tune.
@@ -490,6 +488,23 @@ Where the build differs from the text above, and why:
   where goods came in from off-map last month; Quarantine keeps it out.
 - **Culture drift (M6)**: 0.15%/month of each settlement's culture turns to its ruler's (half-life ~40 years);
   cross-border trade carries a little culture. A foreign culture lowers control through the existing culture term.
+- **Medieval ages (M7)**: six innovations each (Early: Heavy Plough, Watermill, Stirrup, Monasticism, Three-field,
+  Horse Collar; High: Windmill, Gothic Vaulting, Guilds, Universities, Bookkeeping, Trebuchet), costing 140 and 180.
+  Landmarks: Forum (Iron → Early Medieval, +1 admin), Royal Castle (Early → High Medieval, garrison 25),
+  Cathedral (the last; it wins The Valley and play continues). Mills cover fields (+25% each covered field).
+- **Religion (M7)**: two faiths, the Old Gods and the Creed. The Creed arrives when any polity enters the
+  Early Medieval. Each month every settlement drifts 0.4% to its ruler's faith and 0.4% to the Creed
+  (missionaries; more with off-map loads), and faith buildings within 40 tiles push their owner's faith
+  (×3 landmarks, ×2 monasteries, ×2 tithe, ×1.5 pilgrimage). Control loses up to 15 for people not of the
+  ruler's faith. Relations: −15 between different faiths once the Creed has come, +10 between Creed rulers.
+  Rivals adopt it at 30% followers (pious) or 45% (others); the player chooses, and the old priesthood loses
+  25 loyalty. Monasteries need the Creed. Migration doesn't carry faith (shortcut).
+- **Traditions (M7)**: the estates' influence stands in for the identity meters. At each age-up the player picks
+  one tradition backed by an estate with 15%+ influence; rivals take the next on their personality's list.
+- **Scenarios (M7)**: The Valley (Cathedral, no deadline), Bronze Chiefdom (everyone starts in the Bronze Age;
+  Iron Age in 25 years), Merchant Prince (Trade known; win 2 towns by petition or defection in 30 years),
+  Hard Times (droughts ×2, all rivals aggressive; 1,000 people after 20 years). Outcome is logged once and play
+  continues. Score = people/10 + wealth/100 + 100 per landmark + 25 per settlement + 10 per innovation.
 
 ### Balance pass
 

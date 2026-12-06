@@ -3,7 +3,7 @@ extends RefCounted
 ## Tile-level simulation for settlements with tile_sim: coverage, lot growth, fire,
 ## and recounting tiles into the settlement capacities the economy runs on.
 
-const COVER_EFFECTS := ["water", "store", "faith", "guard", "health", "levee"]
+const COVER_EFFECTS := ["water", "store", "faith", "guard", "health", "levee", "mill"]
 
 
 static func step(g: Game) -> void:
@@ -293,7 +293,7 @@ static func recount(g: Game) -> void:
 				var t := w.terrain[i]
 				if Defs.FIELD_MULT.has(t):
 					s.farm_jobs += Defs.FARM_JOBS_PER_TILE
-					field_weight[sid] += Defs.FARM_JOBS_PER_TILE * Defs.FIELD_MULT[t]
+					field_weight[sid] += Defs.FARM_JOBS_PER_TILE * Defs.FIELD_MULT[t] * (1.0 + Defs.MILL_BONUS * g.cover.mill[i])
 				else:
 					s.pasture_jobs += Defs.PASTURE_JOBS_PER_TILE
 			World.Zone.WORKSHOP:

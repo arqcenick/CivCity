@@ -85,6 +85,7 @@ static func tax_rate(g: Game, p: Polity) -> float:
 	if Estates.on_strike(g, p):
 		return 0.0
 	var r := Defs.TRADE_TAX * (2.0 if p.knows("coinage") else 1.0)
+	r *= (1.25 if p.knows("bookkeeping") else 1.0) * (1.25 if p.traditions.has("far_traders") else 1.0)
 	if p.has_law("market_charter"):
 		r *= 1.5
 	if p.government == "republic":

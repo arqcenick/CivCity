@@ -108,11 +108,13 @@ static func loyalty_target(g: Game, p: Polity, e: String) -> float:
 			t += 10.0 if income > 0.5 else 0.0
 			t += 10.0 * (needs / maxf(group.size(), 1) - 0.5)
 		"priests":
-			var with_faith := 0
-			for s in group:
-				if Buildings.count_at(g, s.id, "shrine") + Buildings.count_at(g, s.id, "stones") + Buildings.count_at(g, s.id, "temple") > 0:
-					with_faith += 1
-			t += 20.0 * (float(with_faith) / maxf(group.size(), 1) - 0.5)
+			var with_faith := {}
+			for b in g.buildings:
+				if b != null and b.polity == p.id and b.settlement >= 0 and Defs.BUILDINGS[b.type].get("effect", "") == "faith":
+					with_faith[b.settlement] = true
+			t += 20.0 * (float(with_faith.size()) / maxf(group.size(), 1) - 0.5)
+			if g.creed_tick >= 0:  # once there is a choice, the faithful back their priests
+				t += 20.0 * (Religion.polity_share(g, p.id, p.religion) - 0.75)
 		"elite":
 			t += minf(5.0 * fief_count(g, p), 15.0)
 			for q in p.war_score:

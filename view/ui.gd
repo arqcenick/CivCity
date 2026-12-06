@@ -52,8 +52,8 @@ func _ready() -> void:
 		b.pressed.connect(func() -> void: speed_selected.emit(k))
 		hb.add_child(b)
 		speed_buttons.append(b)
-	for c in [["Progress", "progress", "Innovations and ages (I)"], ["Diplomacy", "diplomacy", "Rivals, wars and takeovers (P)"], ["Government", "government", "Estates, laws, government and fiefs (G)"], ["Overlay", "overlay", "Cycle overlays: territory, water, storehouses, shrines, guards, health, flood risk (O)"],
-			["Save", "save", "Save (F5)"], ["Load", "load", "Load (F9)"], ["New map", "new", "Start a new game on a new map"]]:
+	for c in [["Progress", "progress", "Innovations and ages (I)"], ["Diplomacy", "diplomacy", "Rivals, wars and takeovers (P)"], ["Government", "government", "Estates, laws, government and fiefs (G)"], ["Overlay", "overlay", "Cycle overlays: territory, water, storehouses, shrines, guards, health, flood risk, mills (O)"],
+			["Save", "save", "Save (F5)"], ["Load", "load", "Load (F9)"], ["New map", "new", "Choose a scenario and start a new map"]]:
 		var b := Button.new()
 		b.text = c[0]
 		b.tooltip_text = c[2]
@@ -303,6 +303,13 @@ Flood risk %d%%/spring (upstream forest %d%% cleared)%s
 				cs.append("%s %d%%" % [game.polities[pid].name, s.culture[pid] * 100])
 		t += "Culture: %s
 " % ", ".join(cs)
+	if game.creed_tick >= 0:
+		var fs: Array[String] = []
+		for r in s.faith:
+			if s.faith[r] >= 0.01:
+				fs.append("%s %d%%" % [Defs.RELIGIONS[r], s.faith[r] * 100])
+		t += "Faith: %s
+" % ", ".join(fs)
 	if not s.prices.is_empty() or s.traded > 0.0 or s.purse > 0.0:
 		var pr: Array[String] = []
 		for good in ["food", "wood", "stone", "tools", "pottery", "cloth", "tin", "bronze"]:
@@ -365,6 +372,10 @@ func progress_text() -> String:
 	var p := game.player()
 	var t := "[b]%s[/b]   [url=close](close)[/url]
 " % Defs.AGE_NAMES[p.age]
+	var sc: Dictionary = Defs.SCENARIOS[game.scenario]
+	t += "Scenario [b]%s[/b]: %s. Score %d.%s
+" % [sc.name, Scenarios.goal_text(game), Scenarios.score(game, 0),
+		{"": "", "won": " [color=#90e090]Won![/color]", "lost": " [color=#ff7070]Not met.[/color]"}[game.outcome]]
 	var missing := Progress.age_missing(game, p)
 	if missing.is_empty() or missing[0].begins_with("the last"):
 		t += "[color=#a0a0a0]%s[/color]
@@ -410,6 +421,18 @@ func progress_text() -> String:
 						why.append(Defs.INNOVATIONS[n].name)
 				t += "[color=#707070]%s — needs %s[/color]
 " % [d.name, ", ".join(why)]
+	return t
+
+
+func scenarios_text() -> String:
+	var t := "[b]New game: choose a scenario[/b]   [url=close](close)[/url]
+"
+	for id in Defs.SCENARIOS:
+		var d: Dictionary = Defs.SCENARIOS[id]
+		t += "
+[url=scenario:%s][b]%s[/b][/url]
+  [color=#a0a0a0]%s[/color]
+" % [id, d.name, d.desc]
 	return t
 
 
@@ -482,6 +505,38 @@ func government_text() -> String:
 	if Estates.on_strike(game, p):
 		t += "[color=#ff8080]Merchants on strike for %d more months.[/color]
 " % (p.strike_until - game.tick)
+	t += "
+[b]Traditions[/b] (the estates' influence is your identity; one new tradition per age)
+"
+	for id in p.traditions:
+		t += "  [color=#90e090]%s[/color] — %s
+" % [Defs.TRADITIONS[id].name, Defs.TRADITIONS[id].desc]
+	if p.tradition_pending:
+		t += "[color=#ffd060]A new age: choose a tradition.[/color]
+"
+		for id in Defs.TRADITIONS:
+			if p.traditions.has(id):
+				continue
+			var d: Dictionary = Defs.TRADITIONS[id]
+			var why := Traditions.problem(game, p, id)
+			if why == "":
+				t += "  [url=trad:0:%s]%s[/url] — %s
+" % [id, d.name, d.desc]
+			else:
+				t += "  [color=#808080]%s — %s (%s)[/color]
+" % [d.name, d.desc, why]
+	t += "
+[b]Faith[/b]: you follow %s" % Defs.RELIGIONS[p.religion]
+	if game.creed_tick < 0:
+		t += ". [color=#a0a0a0]A new faith, the Creed, will come with the Early Medieval age.[/color]
+"
+	else:
+		t += " (%d%% of your people; the Creed %d%%)." % [Religion.polity_share(game, 0, p.religion) * 100, Religion.polity_share(game, 0, "creed") * 100]
+		if p.religion != "creed":
+			t += "  [url=convert:0:creed]adopt the Creed[/url] [color=#a0a0a0](old priests -%d loyalty; Creed rivals become friendlier, old-faith ones cooler; monasteries)[/color]" % Defs.CONVERT_PRIESTS
+		t += "
+[color=#a0a0a0]Towns lose up to %d control for people not of your faith. Faith buildings hold your faith and spread it.[/color]
+" % Defs.CONTROL_FAITH
 	t += "
 [b]Estates[/b] (influence · loyalty; below %d loyalty with %d%% influence they make demands)
 " % [Defs.DEMAND_LOYALTY, Defs.DEMAND_INFLUENCE]

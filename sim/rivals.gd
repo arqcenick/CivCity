@@ -171,6 +171,7 @@ static func relation_target(g: Game, p: Polity, q: Polity) -> float:
 			if Vector2(a.center).distance_to(Vector2(b.center)) < Defs.BORDER_RANGE:
 				t -= Defs.BORDER_FRICTION
 	t += 20.0 * (_culture_match(g, p, q) - 0.2)
+	t += Religion.relation(g, p, q)
 	if p.trade_pact.has(q.id):
 		t += 15.0
 	if p.at_war.has(q.id):
@@ -224,10 +225,11 @@ static func _culture(g: Game, s: Settlement) -> void:
 	if push <= 0.0:
 		return
 	var me := g.player()
-	push *= (2.0 if me.has_law("tithe") else 1.0) * (1.5 if me.government == "theocracy" else 1.0)
+	push *= (2.0 if me.has_law("tithe") else 1.0) * (1.5 if me.government == "theocracy" else 1.0) * (1.5 if me.traditions.has("pilgrimage") else 1.0)
 	Culture.mix(s, {0: 1.0}, push, 1.0)
 	if Culture.share(s, 0) >= Defs.DEFECT_SHARE:
 		g.log_event("%s's people now feel more yours than theirs: the town defects to you!" % s.name, s.center, "good")
+		g.peaceful_gains += 1
 		g.transfer(s, 0)
 
 
@@ -324,5 +326,6 @@ static func accept_petition(g: Game, s: Settlement) -> String:
 	if Governance.admin_used(g, p) + Defs.TIER_ADMIN_COST[s.tier] > Governance.admin_capacity(g, p):
 		g.log_event("You accept %s even though your administration is stretched." % s.name, s.center, "warn")
 	g.log_event("%s joins you peacefully, its houses and people intact." % s.name, s.center, "good")
+	g.peaceful_gains += 1
 	g.transfer(s, 0)
 	return ""

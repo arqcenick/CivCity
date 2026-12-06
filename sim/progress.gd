@@ -11,6 +11,9 @@ static func farm_bonus(p: Polity) -> float:
 	if p.knows("plough"): b += 0.3
 	if p.knows("two_field"): b += 0.2
 	if p.knows("calendar"): b += 0.1
+	if p.knows("heavy_plough"): b += 0.2
+	if p.knows("three_field"): b += 0.2
+	if p.traditions.has("harvest_festivals"): b += 0.1
 	return b
 
 
@@ -18,6 +21,8 @@ static func craft_bonus(p: Polity, recipe: String) -> float:
 	var b := 1.0
 	if p.has_law("guild_monopoly"):
 		b += 0.15
+	if p.knows("guilds"): b += 0.2
+	if p.traditions.has("master_crafts"): b += 0.15
 	if recipe == "tools":
 		if p.knows("copper_working"): b += 0.5
 		if p.knows("iron_working"): b += 0.5
@@ -78,6 +83,8 @@ static func activity(g: Game, p: Polity) -> Dictionary:
 		a.learning *= 1.5
 	if p.government == "theocracy":
 		a.learning *= 1.25
+	if p.traditions.has("scriptoria"):
+		a.learning *= 1.25
 	for k in a:
 		a[k] /= maxf(pop, 50.0)
 	return a
@@ -136,8 +143,11 @@ static func age_missing(g: Game, p: Polity) -> Array[String]:
 	var pop := 0.0
 	for s in g.settlements_of(p.id):
 		pop += s.pop
-	if pop < Defs.AGE_MIN_POP[p.age]:
-		out.append("population %d/%d" % [pop, Defs.AGE_MIN_POP[p.age]])
+	var need: float = Defs.AGE_MIN_POP[p.age]
+	if not p.is_player:  # a rival is one capped town (Defs.RIVAL_POP_CAP); it must still be able to advance
+		need = minf(need, Defs.RIVAL_POP_CAP[p.age] * 0.9)
+	if pop < need:
+		out.append("population %d/%d" % [pop, need])
 	var landmark: String = Defs.LANDMARKS[p.age]
 	if landmark != "" and p.is_player and Buildings.count(g, p.id, landmark) == 0:  # rivals' landmarks are implied
 		out.append("the " + Defs.BUILDINGS[landmark].name)
@@ -151,4 +161,5 @@ static func _check_age(g: Game, p: Polity) -> void:
 	p.patronage_uses = 0
 	if p.is_player:
 		p.gov_pending = true
+	Traditions.on_age(p)
 	g.log_event("%s %s the %s!" % [p.name.capitalize(), "enter" if p.is_player else "enters", Defs.AGE_NAMES[p.age]], Vector2i(-1, -1), "good" if p.is_player else "info")

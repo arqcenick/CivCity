@@ -1,6 +1,6 @@
 extends Node2D
 ## Entry point and controller: owns the Game, runs the clock, turns mouse/keys into commands.
-## User args (after `--`): --seed=N --size=256|384|512 --zoom=Z --at=X,Y --demo --ticks=N --log
+## User args (after `--`): --seed=N --size=256|384|512 --scenario=valley|bronze|merchant|hard --zoom=Z --at=X,Y --demo --ticks=N --log
 ##   --shot=path.png (screenshot and quit) --bench (scroll benchmark and quit)
 
 const TICK_SECONDS := [0.0, 3.0, 1.5, 0.75]
@@ -37,6 +37,7 @@ func _ready() -> void:
 
 	var g := Game.new(WorldGen.generate(int(args.get("size", 384)), int(args.get("seed", randi() % 1000000))), randi())
 	g.start_new()
+	Scenarios.setup(g, args.get("scenario", "valley"))
 	if args.has("demo"):
 		_demo_town(g)
 	for i in int(args.get("ticks", 0)):
@@ -157,9 +158,7 @@ func _command(name: String) -> void:
 				_set_game(g)
 				ui.show_toast("Loaded.")
 		"new":
-			var g := Game.new(WorldGen.generate(int(args.get("size", 384)), randi() % 1000000), randi())
-			g.start_new()
-			_set_game(g)
+			ui.show_extra(ui.scenarios_text(), "scenarios")
 		"progress":
 			if ui.extra_panel.visible and ui.extra_kind == "progress":
 				ui.hide_extra()
@@ -182,6 +181,13 @@ func _command(name: String) -> void:
 			map_view.set_overlay(MapView.OVERLAYS[overlay_index])
 			ui.show_toast("Overlay: " + (MapView.OVERLAYS[overlay_index] if overlay_index > 0 else "off"))
 		_:
+			if name.begins_with("scenario:") and Defs.SCENARIOS.has(name.get_slice(":", 1)):
+				var g := Game.new(WorldGen.generate(int(args.get("size", 384)), randi() % 1000000), randi())
+				g.start_new()
+				Scenarios.setup(g, name.get_slice(":", 1))
+				_set_game(g)
+				ui.hide_extra()
+				return
 			_settlement_command(name)
 
 
@@ -263,7 +269,7 @@ func _diplomacy_command(parts: PackedStringArray) -> bool:
 	return true
 
 
-## Government panel links: "gov|grant|refuse|law:0:<id>", "fief|revoke|pay:<settlement>".
+## Government panel links: "gov|grant|refuse|law|trad|convert:0:<id>", "fief|revoke|pay:<settlement>".
 func _government_command(parts: PackedStringArray) -> bool:
 	var me := game.player()
 	var why := ""
@@ -282,6 +288,10 @@ func _government_command(parts: PackedStringArray) -> bool:
 			Estates.revoke_fief(game, game.settlements[int(parts[1])])
 		"pay":
 			why = Estates.pay_fief(game, game.settlements[int(parts[1])])
+		"trad":
+			why = Traditions.choose(game, me, parts[2])
+		"convert":
+			why = Religion.adopt(game, me, parts[2])
 		_:
 			return false
 	if why != "":

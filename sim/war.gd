@@ -20,6 +20,8 @@ static func quality(p: Polity) -> float:
 	if p.knows("bronze_working"): q += 0.1
 	if p.knows("iron_working"): q += 0.2
 	if p.knows("horse_riding"): q += 0.1
+	if p.knows("stirrup"): q += 0.2
+	if p.traditions.has("warrior_code"): q += 0.15
 	return q
 
 
@@ -77,12 +79,16 @@ static func disband(g: Game, a: Dictionary) -> void:
 
 
 ## Defence of a settlement against an army: garrison, militia, walls and armies at home.
-static func defence(g: Game, s: Settlement) -> float:
+## Stone Keeps make walls stronger; an attacker with the Trebuchet halves them.
+static func defence(g: Game, s: Settlement, attacker := -1) -> float:
 	var d := s.garrison * Defs.GARRISON_DEFENCE + s.pop * Defs.SIEGE_MILITIA
 	for a in g.armies:
 		if a.polity == s.polity and a.state == "home" and a.home == s.id:
 			d += a.men * a.quality
-	return d * (1.0 + s.walled_share)
+	var walls := s.walled_share * (1.25 if g.polities[s.polity].traditions.has("stone_keeps") else 1.0)
+	if attacker >= 0 and g.polities[attacker].knows("trebuchet"):
+		walls *= 0.5
+	return d * (1.0 + walls)
 
 
 static func step(g: Game) -> void:
@@ -111,7 +117,7 @@ static func step(g: Game) -> void:
 					_go_home(g, a)
 					continue
 				target.besieged = true
-				if a.men * a.quality < defence(g, target) * 0.4 or a.men < 5.0:
+				if a.men * a.quality < defence(g, target, a.polity) * 0.4 or a.men < 5.0:
 					if p.is_player or target.polity == 0:
 						g.log_event("The siege of %s is broken; %s's army falls back." % [target.name, p.name], target.center, "warn")
 					_score(g, a.polity, target.polity, -10.0)
@@ -128,7 +134,7 @@ static func step(g: Game) -> void:
 
 static func _engage(g: Game, a: Dictionary, s: Settlement) -> void:
 	var att: float = a.men * a.quality
-	var d := defence(g, s)
+	var d := defence(g, s, a.polity)
 	var mine: bool = a.polity == 0 or s.polity == 0
 	if att >= d * Defs.STORM_RATIO:
 		a.men = floorf(a.men * (1.0 - clampf(0.4 * d / att, 0.05, 0.5)))
