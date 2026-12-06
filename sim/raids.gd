@@ -42,7 +42,7 @@ static func resolve(g: Game, s: Settlement, strength: float) -> bool:
 		if mine:
 			g.log_event("Raiders driven off at %s (defence %d vs %d)." % [s.name, d, strength], s.center, "good")
 		return true
-	var share := clampf(1.0 - d / strength, 0.1, 0.5)
+	var share := clampf(1.0 - d / strength, 0.1, Defs.RAID_LOOT_CAP)
 	for k in s.stock.keys():
 		s.add(k, -s.stock[k] * share)
 	var dead := s.pop * share * 0.08

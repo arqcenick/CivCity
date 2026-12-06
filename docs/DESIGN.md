@@ -459,9 +459,9 @@ Where the build differs from the text above, and why:
   Rivals advance ages without building landmarks (implied).
 - **Rival towns** are real tiles stamped from one template (street grid every 4 tiles, houses outward,
   markets with Trade, farmland ring, one watch post per tier). Growth stops at a per-age population cap.
-- **Armies** fight only at settlements (storm if attack ≥ 1.25 × defence × (1 + walls), else siege until
+- **Armies** fight only at settlements (storm if attack ≥ `STORM_RATIO` × defence × (1 + walls), else siege until
   the town's food runs out). No field battles yet; marching takes route days × 3.
-- **Culture route**: your faith buildings within 60 tiles push a rival town's culture toward yours.
+- **Culture route**: your faith buildings within `CULTURE_RANGE` tiles push a rival town's culture toward yours.
 - **Raids** are resolved as totals (no raider units on the map); a red marker shows where they struck.
 - **Estates (M5)** are the player's only; rivals stay totals. Influence follows each estate's economic base
   (commons: fields, herds, camps, idle; makers: workshops, markets, trade tax; priests: faith and learning
@@ -477,3 +477,34 @@ Where the build differs from the text above, and why:
   300 wealth. Revoking angers the elite and may make the lord secede.
 - **Secession**: a non-fief settlement under 10 control for 6 months breaks away as a new polity when the
   elite (or, before there is one, the commons) are below 40 loyalty.
+
+### Balance pass
+
+Measured over 30 years across 384×384 seeds `1, 5, 11` with `tools/balance_report.gd` (idle player, scripted active player, rival trajectories, raid/siege/takeover/off-map probes). Constants changed or added in `sim/defs.gd`:
+
+- **Rival pacing** (keep AI rivals credible but beatable instead of hitting Iron Age at years 13–18 with ~2,700 pop):
+  - `RIVAL_START_POP`: `(160, 280)` → `(110, 170)` — smaller starting lead over the 20-pop player capital.
+  - `RIVAL_HOUSING_SLACK`: `1.12` → `1.06` — steadier rival population growth (~7–9%/yr instead of ~14%/yr).
+  - `RIVAL_POP_CAP`: `[420, 1100, 2100, 4000, 8000]` → `[400, 1050, 1500, 2800, 5500]` and `RIVAL_EXPANSIONIST_CAP`: `1.3` → `1.2` — caps Iron Age rivals around ~1,200–1,800 instead of ~2,750.
+  - `RIVAL_FARM_SHARE`: `1.0` → `0.88` — previously 100% of rival workers farmed, leaving zero workers to staff rival markets; 0.88 keeps rivals food-secure while freeing workers for trade.
+  - Minimal tweaks in `sim/rivals.gd`: starting extra-tech chance `0.4` → `0.30`; `stamp()` respects `cap` when upgrading existing housing tiles to level 2; `_guard()` uses `have >= maxi(1, s.tier)` to match one watch post per tier.
+- **Innovation pacing** (target ~10–15 years per age for an active player; stop idle polities from clearing Neolithic in 5 years):
+  - `INNOVATIONS` costs: Neolithic `24/30` → `45/55`, Bronze Age `40` → `75`, Iron Age `60` → `105`.
+  - `DRIVER_FLOOR`: `0.3` → `0.22` — reduces passive creep so real activity drivers govern progress.
+  - `DIFFUSION`: `0.3` → `0.20` and `OFFMAP_DIFFUSION`: `0.01` → `0.006` — keeps diffusion a catch-up lever rather than overwhelming activity.
+  - `PATRONAGE_COST`: `80.0` → `120.0` — matches the higher point value of 35% progress on costlier innovations.
+  - `AGE_MIN_POP`: `[300, 1000, 3000, 8000]` → `[350, 1000, 2800, 7000]` — slightly firmer Bronze Age threshold and smoother Iron/Medieval curve.
+- **Raids** (cap repeated store wipeouts; 1–2 watch posts + palisade hold most raids; outposts require a watch post):
+  - `RAID_START_TICK`: `21` → `33` (first raiding season in year 3) and `RAID_CHANCE`: `0.025` → `0.02`.
+  - `RAID_STRENGTH`: `8.0` → `6.0`, `RAID_GROWTH`: `1.5` → `0.75`, `RAID_STRENGTH_CAP`: `50.0` → `30.0` — keeps late raids dangerous to undefended towns without outscaling 1-watch outposts by year 10.
+  - `RAID_LOOT_CAP`: added at `0.25` (used in `sim/raids.gd`, replacing hardcoded `0.5`) — undefended towns still sting without losing half their winter grain repeatedly.
+  - `MILITIA_PER_PERSON`: `0.05` → `0.04` and `GARRISON_DEFENCE`: `2.0` → `4.0` — an undefended outpost loses raids, while a single watch post holds early/mid raids and 1–2 watch posts + palisade hold capital raids reliably.
+- **War and sieges** (no early steamroll in the first ~10 years; make sieges matter over instant storming):
+  - `WAR_GRACE_TICKS`: added at `129` (10 full game years after start tick 9), `WAR_POWER_RATIO`: added at `1.4` (was `1.2`), `WAR_REL_MAX`: added at `-25.0` (was `-20.0`), applied in `Rivals._ai` (with quarterly chance `0.3` → `0.25` and a `not player.alive` guard).
+  - `STORM_RATIO`: `1.25` → `1.8` and `SIEGE_MILITIA`: `0.15` → `0.22` — same-age storming now requires ~2.4×–5.8× defender population (was ~1.0×–2.6×), so armies must besiege fortified towns.
+- **Economy, expansion and takeover routes**:
+  - `TAX`: `[0.05, 0.12, 0.4]` → `[0.07, 0.13, 0.4]` — prevents early level-1 hamlets from bleeding out on starter building upkeep.
+  - `FOUND_COST` tools: `10.0` → `5.0`, `FOUND_MAX_DISTANCE`: `80` → `100`, `TOOLS_PER_FARMER`: `0.01` → `0.005`, `NEEDS[1].tools`: `0.03` → `0.01` — avoids early tool exhaustion soft-locking outpost founding before hills/stone are reached on 384×384 maps; `Tiles.demand` also adds unmet `tools` stock gap so workshops open before tools run out.
+  - `HAUL_COST_PER_DAY`: `0.03` → `0.025`, `OFFMAP_BUY`: `0.7` → `0.8`, `OFFMAP_SELL`: `1.4` → `1.3` — improves long path trade viability across 384×384 valleys while keeping off-road hauls unprofitable.
+  - `INFLUENCE_TRADE`: `70.0` → `115.0`, `TRADEPOST_INFLUENCE`: `25.0` → `55.0`, `INFLUENCE_DRIFT`: `0.05` → `0.025`, `GIFT_INFLUENCE`: `4.0` → `6.0` — previously high rival control (90–100) capped max influence at ~48–55, making the 75 petition threshold unreachable without gift-spam; now heavy trade (~50 loads/month) + trading post reaches petition in ~5 years; light trade needs gifts on top (drift slowed from the pass's 0.04 after review, which gave ~3 years).
+  - `CULTURE_PUSH`: `0.002` → `0.0045` and `CULTURE_RANGE`: `60.0` → `75.0` — brings 60% cultural defection from ~19 years down to ~8.6 years with two border shrines (~4.3 years with a shrine + landmark).

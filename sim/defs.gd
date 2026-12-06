@@ -22,10 +22,10 @@ const TIER_UP_COST := [  # cost to promote *from* this tier
 	{"wealth": 2000, "stone": 300},
 	{},
 ]
-const FOUND_COST := {"food": 100.0, "tools": 10.0, "wealth": 100.0}
+const FOUND_COST := {"food": 100.0, "tools": 5.0, "wealth": 100.0}
 const FOUND_SETTLERS := 20.0      # people who leave the source settlement
 const FOUND_MIN_SOURCE_POP := 60.0
-const FOUND_MAX_DISTANCE := 80    # tiles from the source settlement
+const FOUND_MAX_DISTANCE := 100   # tiles from the source settlement
 const MIN_SETTLEMENT_SPACING := 30
 const BASE_ADMIN := 2
 ## Requirements to promote *from* each tier, beyond TIER_MIN_POP and TIER_UP_COST:
@@ -47,50 +47,50 @@ const SETTLEMENT_NAMES := ["Ashford", "Brennig", "Caldor", "Dunmere", "Eskby", "
 ## a list means the best of them counts. cost = points; a driver at its norm gives ~1 point/month.
 const INNOVATIONS := {
 	# Neolithic
-	"pottery": {"name": "Pottery", "age": 0, "cost": 24.0, "driver": ["clay"], "desc": "Workshops make pottery from clay."},
-	"weaving": {"name": "Weaving", "age": 0, "cost": 24.0, "driver": ["wool"], "desc": "Workshops weave cloth from wool."},
-	"irrigation": {"name": "Irrigation", "age": 0, "cost": 30.0, "driver": ["farm"], "desc": "+20% harvests."},
-	"mining": {"name": "Mining", "age": 0, "cost": 24.0, "driver": ["stone"], "desc": "Ore and tin mines."},
-	"copper_working": {"name": "Copper Working", "age": 0, "cost": 30.0, "needs": ["mining"], "driver": ["ore"], "desc": "+50% tool making."},
-	"sailing": {"name": "Sailing", "age": 0, "cost": 30.0, "driver": ["fish", "trade"], "desc": "Docks carry twice as much."},
-	"trade": {"name": "Trade", "age": 0, "cost": 30.0, "driver": ["goods", "trade"], "desc": "Market zones, merchants and off-map trade."},
+	"pottery": {"name": "Pottery", "age": 0, "cost": 45.0, "driver": ["clay"], "desc": "Workshops make pottery from clay."},
+	"weaving": {"name": "Weaving", "age": 0, "cost": 45.0, "driver": ["wool"], "desc": "Workshops weave cloth from wool."},
+	"irrigation": {"name": "Irrigation", "age": 0, "cost": 55.0, "driver": ["farm"], "desc": "+20% harvests."},
+	"mining": {"name": "Mining", "age": 0, "cost": 45.0, "driver": ["stone"], "desc": "Ore and tin mines."},
+	"copper_working": {"name": "Copper Working", "age": 0, "cost": 55.0, "needs": ["mining"], "driver": ["ore"], "desc": "+50% tool making."},
+	"sailing": {"name": "Sailing", "age": 0, "cost": 55.0, "driver": ["fish", "trade"], "desc": "Docks carry twice as much."},
+	"trade": {"name": "Trade", "age": 0, "cost": 55.0, "driver": ["goods", "trade"], "desc": "Market zones, merchants and off-map trade."},
 	# Bronze Age
-	"bronze_working": {"name": "Bronze Working", "age": 1, "cost": 40.0, "needs": ["copper_working"], "driver": ["tin", "ore"], "desc": "Bronze, weapons and luxuries."},
-	"writing": {"name": "Writing", "age": 1, "cost": 40.0, "driver": ["learning", "trade"], "desc": "+1 admin capacity."},
-	"plough": {"name": "Plough", "age": 1, "cost": 40.0, "needs": ["irrigation"], "driver": ["farm"], "desc": "+30% harvests."},
-	"masonry": {"name": "Masonry", "age": 1, "cost": 40.0, "driver": ["stone"], "desc": "Roads and stone walls."},
-	"horse_riding": {"name": "Horse Riding", "age": 1, "cost": 40.0, "driver": ["herd"], "desc": "Faster armies (M4)."},
-	"calendar": {"name": "Calendar", "age": 1, "cost": 40.0, "driver": ["learning", "farm"], "desc": "+10% harvests."},
+	"bronze_working": {"name": "Bronze Working", "age": 1, "cost": 75.0, "needs": ["copper_working"], "driver": ["tin", "ore"], "desc": "Bronze, weapons and luxuries."},
+	"writing": {"name": "Writing", "age": 1, "cost": 75.0, "driver": ["learning", "trade"], "desc": "+1 admin capacity."},
+	"plough": {"name": "Plough", "age": 1, "cost": 75.0, "needs": ["irrigation"], "driver": ["farm"], "desc": "+30% harvests."},
+	"masonry": {"name": "Masonry", "age": 1, "cost": 75.0, "driver": ["stone"], "desc": "Roads and stone walls."},
+	"horse_riding": {"name": "Horse Riding", "age": 1, "cost": 75.0, "driver": ["herd"], "desc": "Faster armies (M4)."},
+	"calendar": {"name": "Calendar", "age": 1, "cost": 75.0, "driver": ["learning", "farm"], "desc": "+10% harvests."},
 	# Iron Age
-	"iron_working": {"name": "Iron Working", "age": 2, "cost": 60.0, "needs": ["bronze_working"], "driver": ["ore"], "desc": "+50% tool making; iron weapons."},
-	"coinage": {"name": "Coinage", "age": 2, "cost": 60.0, "needs": ["trade"], "driver": ["trade"], "desc": "No tribute loss on taxes; trade tax doubled."},
-	"paved_roads": {"name": "Paved Roads", "age": 2, "cost": 60.0, "needs": ["masonry"], "driver": ["stone", "trade"], "desc": "Paved roads."},
-	"aqueducts": {"name": "Aqueducts", "age": 2, "cost": 60.0, "needs": ["masonry"], "driver": ["learning"], "desc": "Wells water twice as far."},
-	"philosophy": {"name": "Philosophy", "age": 2, "cost": 60.0, "needs": ["writing"], "driver": ["learning"], "desc": "+50% learning."},
-	"two_field": {"name": "Two-field Rotation", "age": 2, "cost": 60.0, "needs": ["plough"], "driver": ["farm"], "desc": "+20% harvests."},
+	"iron_working": {"name": "Iron Working", "age": 2, "cost": 105.0, "needs": ["bronze_working"], "driver": ["ore"], "desc": "+50% tool making; iron weapons."},
+	"coinage": {"name": "Coinage", "age": 2, "cost": 105.0, "needs": ["trade"], "driver": ["trade"], "desc": "No tribute loss on taxes; trade tax doubled."},
+	"paved_roads": {"name": "Paved Roads", "age": 2, "cost": 105.0, "needs": ["masonry"], "driver": ["stone", "trade"], "desc": "Paved roads."},
+	"aqueducts": {"name": "Aqueducts", "age": 2, "cost": 105.0, "needs": ["masonry"], "driver": ["learning"], "desc": "Wells water twice as far."},
+	"philosophy": {"name": "Philosophy", "age": 2, "cost": 105.0, "needs": ["writing"], "driver": ["learning"], "desc": "+50% learning."},
+	"two_field": {"name": "Two-field Rotation", "age": 2, "cost": 105.0, "needs": ["plough"], "driver": ["farm"], "desc": "+20% harvests."},
 }
 ## Per-person monthly activity that counts as "at norm" for each driver.
 const DRIVER_NORM := {"farm": 0.25, "herd": 0.08, "clay": 0.05, "wool": 0.02, "stone": 0.04, "ore": 0.03, "tin": 0.015,
 	"fish": 0.05, "goods": 0.05, "trade": 0.05, "learning": 0.01}
-const DRIVER_FLOOR := 0.3         # every available innovation creeps forward a little
-const DIFFUSION := 0.3            # points/month per neighbour that knows it (x2 with a trade pact)
-const OFFMAP_DIFFUSION := 0.01    # points per load traded off-map, for innovations up to one age ahead
-const PATRONAGE_COST := 80.0      # wealth, x (1 + uses this age)
+const DRIVER_FLOOR := 0.22        # every available innovation creeps forward a little
+const DIFFUSION := 0.20           # points/month per neighbour that knows it (x2 with a trade pact)
+const OFFMAP_DIFFUSION := 0.006   # points per load traded off-map, for innovations up to one age ahead
+const PATRONAGE_COST := 120.0     # wealth, x (1 + uses this age)
 const PATRONAGE_SHARE := 0.35     # of the innovation's cost
 const AGE_KEYS := 4               # innovations of the current age needed to advance
-const AGE_MIN_POP := [300, 1000, 3000, 8000]  # to leave age k
+const AGE_MIN_POP := [350, 1000, 2800, 7000]  # to leave age k
 const LANDMARKS := ["stones", "temple", "forum", "", ""]  # built in age k to leave it
 
 # --- Markets and trade -----------------------------------------------------------
 const MARKET_LOADS_PER_JOB := 8.0  # loads a market job handles per month
 const PRICE_MIN := 0.2
 const PRICE_MAX := 8.0
-const HAUL_COST_PER_DAY := 0.03    # x base price per load per travel day
+const HAUL_COST_PER_DAY := 0.025   # x base price per load per travel day
 const TRADE_TAX := 0.15            # of merchant profit, to the state (x2 with Coinage)
 const OFFMAP_CAP := 40.0           # loads per month per edge link
 ## Off-map partners: what they sell (at base x OFFMAP_SELL) and buy (anything, at base x OFFMAP_BUY).
-const OFFMAP_SELL := 1.4
-const OFFMAP_BUY := 0.7
+const OFFMAP_SELL := 1.3
+const OFFMAP_BUY := 0.8
 const OFFMAP_GOODS := {"mountain_pass": ["ore", "tin", "wool"], "river_mouth": ["luxuries", "cloth", "pottery", "tin"],
 	"road": ["tools", "bronze", "wool"]}
 const OFFMAP_NAMES := {"mountain_pass": "Highland traders", "river_mouth": "Sea traders", "road": "Caravans"}
@@ -100,26 +100,26 @@ const RIVAL_NAMES := ["Arveni", "Belcor", "Cadmen", "Durrow", "Eskari", "Folwen"
 const RIVAL_COLORS := [Color(0.85, 0.3, 0.3), Color(0.35, 0.6, 0.95), Color(0.75, 0.45, 0.9), Color(0.3, 0.8, 0.7)]
 const PERSONALITIES := ["aggressive", "mercantile", "pious", "expansionist"]
 const PERSONALITY_RELATION := {"aggressive": -25.0, "mercantile": 10.0, "pious": 0.0, "expansionist": -10.0}
-const RIVAL_START_POP := Vector2(160, 280)
-const RIVAL_HOUSING_SLACK := 1.12   # stamped housing per resident
-const RIVAL_POP_CAP := [420, 1100, 2100, 4000, 8000]  # per town, by age: rivals stop stamping houses here
-const RIVAL_EXPANSIONIST_CAP := 1.3
-const RIVAL_FARM_SHARE := 1.0       # of workers they plan farm jobs for
+const RIVAL_START_POP := Vector2(110, 170)
+const RIVAL_HOUSING_SLACK := 1.06   # stamped housing per resident
+const RIVAL_POP_CAP := [400, 1050, 1500, 2800, 5500]  # per town, by age: rivals stop stamping houses here
+const RIVAL_EXPANSIONIST_CAP := 1.2
+const RIVAL_FARM_SHARE := 0.88      # of workers they plan farm jobs for
 const RELATION_DRIFT := 0.05        # per month toward the target
 const BORDER_RANGE := 70.0          # settlements this close rub against each other
 const BORDER_FRICTION := 15.0
 const WAR_GRUDGE := 40.0
 const GIFT_COST := 100.0
 const GIFT_RELATIONS := 8.0
-const GIFT_INFLUENCE := 4.0
+const GIFT_INFLUENCE := 6.0
 const PACT_MIN_RELATIONS := 20.0
 const TARIFF := 0.15                # x base price per load across a border without a trade pact
-const TRADEPOST_INFLUENCE := 25.0
-const INFLUENCE_TRADE := 70.0       # target influence at 100% of their trade being with you
-const INFLUENCE_DRIFT := 0.05
+const TRADEPOST_INFLUENCE := 55.0
+const INFLUENCE_TRADE := 115.0      # target influence at 100% of their trade being with you
+const INFLUENCE_DRIFT := 0.025
 const PETITION_INFLUENCE := 75.0
-const CULTURE_PUSH := 0.002         # share per month per faith building within range
-const CULTURE_RANGE := 60.0
+const CULTURE_PUSH := 0.0045        # share per month per faith building within range
+const CULTURE_RANGE := 75.0
 const DEFECT_SHARE := 0.6
 const OCCUPATION_UNREST := 30.0     # control penalty after conquest, -1 per month
 const TRIBUTE_SHARE := 0.25         # of a vassal's taxes
@@ -130,9 +130,12 @@ const MARCH_SLOWDOWN := 3.0         # armies travel at a third of cart speed
 const ATTRITION := 0.02             # per month in the field
 const WINTER_ATTRITION := 0.06      # Nov..Feb
 const HUNGER_ATTRITION := 0.15
-const STORM_RATIO := 1.25           # attack must beat defence x (1 + walls) x this to storm
-const SIEGE_MILITIA := 0.15         # of pop fights when besieged
+const STORM_RATIO := 1.8            # attack must beat defence x (1 + walls) x this to storm
+const SIEGE_MILITIA := 0.22         # of pop fights when besieged
 const WAR_MIN_MONTHS := 12          # before the AI considers peace while not losing
+const WAR_GRACE_TICKS := 129        # first 10 years before AI declares war on the player
+const WAR_POWER_RATIO := 1.4        # AI needs this power advantage to declare war
+const WAR_REL_MAX := -25.0          # AI relations threshold for declaring war
 
 # --- Estates, laws and government (M5) ----------------------------------------------
 const ESTATES := ["commons", "makers", "priests", "elite"]
@@ -198,14 +201,15 @@ const FIEF_PAYOFF_RESET := 30.0
 
 # --- Raids ------------------------------------------------------------------
 const RAID_MONTHS := [3, 4, 5, 6, 7, 8]   # Apr..Sep
-const RAID_START_TICK := 21               # first raiding season: year 2
-const RAID_CHANCE := 0.025                # per settlement per raid month, before modifiers
-const RAID_STRENGTH := 8.0                # + RAID_GROWTH per year
-const RAID_GROWTH := 1.5
-const RAID_STRENGTH_CAP := 50.0
-const MILITIA_PER_PERSON := 0.05
+const RAID_START_TICK := 33               # first raiding season: year 3
+const RAID_CHANCE := 0.02                 # per settlement per raid month, before modifiers
+const RAID_STRENGTH := 6.0                # + RAID_GROWTH per year
+const RAID_GROWTH := 0.75
+const RAID_STRENGTH_CAP := 30.0
+const RAID_LOOT_CAP := 0.25               # max share of stores taken by a raid
+const MILITIA_PER_PERSON := 0.04
 const WALL_DEFENCE := 30.0                # at protection 1.0
-const GARRISON_DEFENCE := 2.0             # per garrison point
+const GARRISON_DEFENCE := 4.0             # per garrison point
 const WALL_COST := [{}, {"wealth": 2.0, "wood": 3.0}, {"wealth": 6.0, "stone": 4.0}]
 const WALL_NAMES := ["", "Palisade", "Stone wall"]
 const WALL_REQUIRES := ["", "", "masonry"]
@@ -214,7 +218,7 @@ const WALL_REQUIRES := ["", "", "masonry"]
 const WORK_SHARE := 0.5           # share of population that works
 const FOOD_PER_PERSON := 1.0      # food per person per month
 const HOUSING_PER_LEVEL := [6.0, 12.0, 20.0]  # residents per housing tile, levels 1..3
-const TAX := [0.05, 0.12, 0.4]    # wealth per resident per month, by housing level
+const TAX := [0.07, 0.13, 0.4]    # wealth per resident per month, by housing level
 const TRIBUTE_LOSS := 0.3         # share of tax lost before Coinage
 const BIRTH_RATE := 0.002         # per month
 const SETTLER_INFLOW := 0.1       # share of free housing filled per month at attractiveness 1
@@ -223,7 +227,7 @@ const MIGRATION_RATE := 0.001
 const MIGRATION_CAP := 0.0015
 
 # Goods needed per resident per month at housing levels 2 and 3 (level 1 needs food + water only).
-const NEEDS := [{}, {"pottery": 0.05, "cloth": 0.05, "tools": 0.03}, {"luxuries": 0.05}]
+const NEEDS := [{}, {"pottery": 0.05, "cloth": 0.05, "tools": 0.01}, {"luxuries": 0.05}]
 
 # --- Goods ------------------------------------------------------------------
 const GOODS := ["food", "wood", "stone", "clay", "ore", "tin", "wool",
@@ -234,7 +238,7 @@ const BASE_PRICE := {"food": 1.0, "wood": 1.0, "stone": 1.5, "clay": 0.8, "ore":
 const FARM_YIELD := 2.2           # food per farmer per month worked, delivered at harvest
 const PASTURE_FOOD := 1.6         # food per herder per month
 const PASTURE_WOOL := 0.3
-const TOOLS_PER_FARMER := 0.01    # tools used per farmer per month for the tools bonus
+const TOOLS_PER_FARMER := 0.005   # tools used per farmer per month for the tools bonus
 const TOOLS_FARM_BONUS := 1.2
 const SPOIL := 0.05               # food lost per season
 const SPOIL_GRANARY := 0.02
@@ -319,7 +323,7 @@ const BUILDINGS := {
 	# Extraction camps: outside = may stand beyond the settlement radius (within 25 tiles); housing = worker huts.
 	"tradepost": {"name": "Trading Post", "short": "Trade post", "size": 1, "cost": {"wealth": 200.0, "wood": 40.0}, "upkeep": 1.0,
 		"foreign": true, "requires": "trade", "group": "Diplomacy",
-		"desc": "Built inside a rival town: +25 influence there (the economic takeover route)."},
+		"desc": "Built inside a rival town: +55 base influence there (the economic takeover route)."},
 	"lumber": {"name": "Lumber Camp", "short": "Lumber", "size": 1, "cost": {"wealth": 30.0}, "outside": true, "site": "forest",
 		"extract": "wood", "jobs": 10.0, "housing": 10.0, "upkeep": 0.3, "group": "Camps"},
 	"quarry": {"name": "Quarry", "size": 1, "cost": {"wealth": 50.0, "wood": 10.0}, "outside": true, "site": "stone", "on_mountain": true,

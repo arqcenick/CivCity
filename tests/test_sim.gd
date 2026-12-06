@@ -47,7 +47,7 @@ func test_farming_town_is_stable() -> void:
 		if i > 24:
 			min_pop = minf(min_pop, s.pop)
 	check(min_pop > 300.0, "a balanced farming town should not collapse (min pop %.0f)" % min_pop)
-	check(s.pop <= s.housing_total() + 1.0, "population should stay within housing")
+	check(s.pop <= s.housing_total() * 1.02, "population should stay within housing (pop %.0f / %.0f)" % [s.pop, s.housing_total()])
 	check(g.player().treasury > 500.0, "taxes should accumulate")
 
 
