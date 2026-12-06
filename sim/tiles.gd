@@ -346,7 +346,8 @@ static func demand(g: Game) -> void:
 			var crafts := 0.0
 			for rid in s.workshop_jobs:
 				crafts += s.workshop_jobs[rid]
-			var shop := clampf(unmet / maxf(5.0, crafts) - 0.2 + (0.3 if idle > w * 0.15 else 0.0), -1.0, 1.0)
+			var tools_gap := maxf(0.0, Logistics.target(g, s, "tools") - s.get_stock("tools"))
+			var shop := clampf((unmet + tools_gap) / maxf(5.0, crafts) - 0.2 + (0.3 if idle > w * 0.15 else 0.0), -1.0, 1.0)
 			if ratio < 1.0:
 				shop = minf(shop, 0.0)  # the food ceiling: no new crafts while food is short
 			var market := 0.0

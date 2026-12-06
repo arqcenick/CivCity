@@ -101,12 +101,16 @@ func test_ai_declares_war_and_attacks() -> void:
 	them.relations[0] = -80.0
 	g.settlements_of(1)[0].pop = 3000.0
 	g.tick = 48
+	for i in 12:
+		Rivals._ai(g, them)
+	check(not them.at_war.has(0), "AI should not declare war during the early grace period")
+	g.tick = Defs.WAR_GRACE_TICKS + 12
 	for i in 24:
 		if them.at_war.has(0):
 			break
 		Rivals._ai(g, them)
-	check(them.at_war.has(0), "aggressive, stronger, hostile rival declares war")
-	g.tick = 12 * 4 + 4  # May, months after the declaration: campaign season
+	check(them.at_war.has(0), "aggressive, stronger, hostile rival declares war after grace period")
+	g.tick = (int(Defs.WAR_GRACE_TICKS / 12.0) + 2) * 12 + 4  # May, months after the declaration: campaign season
 	Rivals._ai(g, them)
 	check(not War.armies_of(g, 1).is_empty(), "and raises an army")
 

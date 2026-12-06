@@ -17,7 +17,7 @@ static func setup(g: Game) -> void:
 		p.treasury = 300.0
 		p.known["irrigation"] = true  # established farming towns
 		for id in ["pottery", "weaving", "mining", "trade"]:
-			if g.rng.randf() < 0.4:
+			if g.rng.randf() < 0.30:
 				p.known[id] = true
 		var s := g.add_settlement(p.id, site, Defs.Tier.HAMLET, pname + "dun")
 		s.pop = g.rng.randf_range(Defs.RIVAL_START_POP.x, Defs.RIVAL_START_POP.y)
@@ -45,12 +45,15 @@ static func stamp(g: Game, s: Settlement) -> void:
 	var farm := 0.0
 	var markets := 0
 	var want_markets := 2 if p.knows("trade") else 0
+	var cur_housing := s.housing_total()
 	for i in g.zoned.keys():
 		if w.owner[i] != s.id:
 			continue
 		if w.zone[i] == World.Zone.HOUSING:
-			if w.level[i] < level:  # older quarters are rebuilt as the town prospers
+			var gain: float = Defs.HOUSING_PER_LEVEL[level - 1] - Defs.HOUSING_PER_LEVEL[w.level[i] - 1]
+			if w.level[i] < level and cur_housing + gain <= cap:  # older quarters are rebuilt as the town prospers
 				w.level[i] = level
+				cur_housing += gain
 				g.changed[i] = true
 			housing += Defs.HOUSING_PER_LEVEL[w.level[i] - 1]
 		elif w.zone[i] == World.Zone.FARM:
@@ -107,7 +110,7 @@ static func _farm_jobs(w: World, i: int) -> float:
 ## AI towns keep one watch post per tier against raiders.
 static func _guard(g: Game, s: Settlement) -> void:
 	var have := Buildings.count_at(g, s.id, "watch")
-	if have > s.tier:
+	if have >= maxi(1, s.tier):
 		return
 	for c in _template(g, s):
 		var i := g.world.idx(c.x, c.y)
@@ -249,10 +252,10 @@ static func _ai(g: Game, p: Polity) -> void:
 		if War.armies_of(g, p.id).is_empty() and Defs.RAID_MONTHS.has(g.month()):
 			War.ai_attack(g, p)
 		return
-	if p.vassal_of >= 0:
+	if p.vassal_of >= 0 or not player.alive:
 		return
 	var hostile := p.personality == "aggressive" or p.personality == "expansionist"
-	if hostile and rel < -20.0 and power > ours * 1.2 and g.tick > 36 and g.rng.randf() < 0.3:
+	if hostile and rel < Defs.WAR_REL_MAX and power > ours * Defs.WAR_POWER_RATIO and g.tick > Defs.WAR_GRACE_TICKS and g.rng.randf() < 0.25:
 		declare_war(g, p, player)
 	elif p.personality == "mercantile" and rel > Defs.PACT_MIN_RELATIONS and not p.trade_pact.has(0) and g.rng.randf() < 0.3:
 		sign_pact(g, p, player)
