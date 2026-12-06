@@ -21,6 +21,11 @@ var cover := {}                 # effect -> PackedByteArray (see Tiles.COVER_EFF
 var cover_dirty := true
 var wall_dirty := false
 var river_water := PackedByteArray()
+var armies: Array = []          # see War
+var next_army := 0
+var pending_capture: Array = []   # settlement ids the player took and must decide about
+var petitions: Array = []         # settlement ids asking to join the player
+var game_over := false
 var offmap_routes := {}         # Vector2i(settlement, edge link) -> route (cache)
 
 
@@ -102,6 +107,8 @@ func step() -> void:
 	Governance.update(self)
 	Economy.taxes(self)
 	Progress.step(self)
+	Rivals.step(self)
+	War.step(self)
 	Raids.step(self)
 	Tiles.step(self)
 	routes.refresh()
@@ -154,6 +161,7 @@ func start_new() -> void:
 	s.pop = 20.0
 	s.stock = {"food": 1500.0, "wood": 120.0, "stone": 40.0, "tools": 20.0}
 	player().treasury = 600.0
+	Rivals.setup(self)
 	Tiles.step(self)
 
 
@@ -332,6 +340,13 @@ func place_problem(type: String, c: Vector2i, pid := 0) -> String:
 	if d.get("outside", false):
 		if _nearest_own(c, pid, 25) == null:
 			return "must be within 25 tiles of your settlement"
+	elif d.get("foreign", false):
+		if s == null or s.polity == pid:
+			return "build it inside a rival town"
+		if polities[pid].at_war.has(s.polity):
+			return "you are at war with them"
+		if Buildings.count_at(self, s.id, type) > 0:
+			return "already has one"
 	elif s == null or s.polity != pid:
 		return "outside your settlements"
 	elif s.tier < d.get("min_tier", 0):
@@ -360,7 +375,7 @@ func place(type: String, c: Vector2i, pid := 0) -> int:
 	var s := settlement_at(c)
 	if d.get("outside", false) and (s == null or s.polity != pid):
 		s = _nearest_own(c, pid, 25)
-	pay(pid, d.cost, s)
+	pay(pid, d.cost, s if s.polity == pid else null)
 	var bid := _force_building(type, c, s.id, pid)
 	if type == "dock":
 		s.has_dock = true
@@ -576,10 +591,50 @@ func wall_cells(cells: Array[Vector2i], tier: int) -> int:
 	return n
 
 
-## Extra state from later systems (armies, raiders, ...) goes through these two hooks.
+## Hands a settlement (its tiles, buildings and people) to another polity.
+func transfer(s: Settlement, pid: int) -> void:
+	var old := polities[s.polity]
+	s.polity = pid
+	s.priority = false
+	s.influence.clear()
+	petitions.erase(s.id)
+	pending_capture.erase(s.id)
+	for b in buildings:
+		if b != null and b.settlement == s.id:
+			if b.type == "tradepost" and b.polity == pid:
+				remove_building(b.id)
+			else:
+				b.polity = pid
+	for a in armies.duplicate():
+		if a.polity == old.id and a.home == s.id:
+			armies.erase(a)
+	if old.capital == s.id:
+		var rest := settlements_of(old.id)
+		old.capital = rest[0].id if not rest.is_empty() else -1
+		if rest.is_empty():
+			old.alive = false
+			for q in polities:
+				q.at_war.erase(old.id)
+			log_event("%s are no more." % old.name.capitalize(), s.center, "warn")
+	if polities[pid].capital < 0:
+		polities[pid].capital = s.id
+	for i in world.owner.size():
+		if world.owner[i] == s.id:
+			changed[i] = true
+	cover_dirty = true
+	if settlements_of(0).is_empty() and not game_over:
+		game_over = true
+		log_event("Your last settlement has fallen. Your people are scattered.", s.center, "raid")
+
+
+## Extra state from later systems goes through these two hooks.
 func save_extra() -> Dictionary:
-	return {}
+	return {"armies": armies, "next_army": next_army, "pending_capture": pending_capture, "petitions": petitions, "game_over": game_over}
 
 
-func load_extra(_d: Dictionary) -> void:
-	pass
+func load_extra(d: Dictionary) -> void:
+	armies = d.get("armies", [])
+	next_army = d.get("next_army", 0)
+	pending_capture = d.get("pending_capture", [])
+	petitions = d.get("petitions", [])
+	game_over = d.get("game_over", false)

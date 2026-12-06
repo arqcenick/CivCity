@@ -52,7 +52,7 @@ func _ready() -> void:
 		b.pressed.connect(func() -> void: speed_selected.emit(k))
 		hb.add_child(b)
 		speed_buttons.append(b)
-	for c in [["Progress", "progress", "Innovations and ages (I)"], ["Overlay", "overlay", "Cycle overlays: territory, water, storehouses, shrines, guards (O)"],
+	for c in [["Progress", "progress", "Innovations and ages (I)"], ["Diplomacy", "diplomacy", "Rivals, wars and takeovers (P)"], ["Overlay", "overlay", "Cycle overlays: territory, water, storehouses, shrines, guards (O)"],
 			["Save", "save", "Save (F5)"], ["Load", "load", "Load (F9)"], ["New map", "new", "Start a new game on a new map"]]:
 		var b := Button.new()
 		b.text = c[0]
@@ -240,6 +240,8 @@ func refresh() -> void:
 	demand_bars.queue_redraw()
 	if extra_panel.visible and extra_kind == "progress":
 		extra_text.text = progress_text()
+	elif extra_panel.visible and extra_kind == "diplomacy":
+		extra_text.text = diplomacy_text()
 	for i in range(_last_event, game.events.size()):
 		var e: Dictionary = game.events[i]
 		var col: String = {"warn": "#ffb060", "good": "#90e090", "bad": "#ff7070", "raid": "#ff5050"}.get(e.kind, "#d0d0d0")
@@ -389,4 +391,51 @@ func progress_text() -> String:
 						why.append(Defs.INNOVATIONS[n].name)
 				t += "[color=#707070]%s — needs %s[/color]
 " % [d.name, ", ".join(why)]
+	return t
+
+
+func diplomacy_text() -> String:
+	var me := game.player()
+	var t := "[b]Diplomacy[/b]   [url=close](close)[/url]\n"
+	if game.game_over:
+		t += "[color=#ff5050][b]Your last settlement has fallen.[/b] Start a new map to play again.[/color]\n"
+	for sid in game.pending_capture:
+		var s := game.settlements[sid]
+		t += "[color=#ffd060]You hold %s. Decide its fate:[/color] [url=fate:%d:occupy]occupy[/url] (yours, with unrest) · [url=fate:%d:sack]sack[/url] (loot, ruin) · [url=fate:%d:vassalize]vassalize[/url] (tribute, peace)\n" % [s.name, sid, sid, sid]
+	for sid in game.petitions:
+		var s := game.settlements[sid]
+		t += "[color=#90e090]%s asks to join you.[/color] [url=accept:%d]accept[/url] · [url=decline:%d]decline[/url]\n" % [s.name, sid, sid]
+	var mine := War.armies_of(game, 0)
+	if not mine.is_empty():
+		t += "\n[b]Your armies[/b]\n"
+		for a in mine:
+			var where: String = game.settlements[a.target].name if a.target >= 0 else game.settlements[a.home].name
+			t += "  %d men (q %.1f) — %s %s  [url=recall:%d]recall[/url]\n" % [a.men, a.quality, a.state, where, a.id]
+	t += "\nYour strength %d · admin %d/%d\n" % [War.power(game, 0), Governance.admin_used(game, me), Governance.admin_capacity(game, me)]
+	for p in game.polities:
+		if p.is_player:
+			continue
+		var col := p.color.to_html(false)
+		if not p.alive:
+			t += "\n[color=#%s]%s[/color] — gone\n" % [col, p.name.capitalize()]
+			continue
+		var rel: float = p.relations.get(0, 0.0)
+		var status := "at WAR (score %+d)" % p.war_score.get(0, 0.0) if p.at_war.has(0) else ("your vassal" if p.vassal_of == 0 else ("trade pact" if p.trade_pact.has(0) else "peace"))
+		t += "\n[b][color=#%s]%s[/color][/b] — %s, %s · relations %+d · strength %d · %s\n" % [col, p.name.capitalize(), p.personality,
+			Defs.AGE_NAMES[p.age], rel, War.power(game, p.id), status]
+		t += "  [url=gift:%d]gift %d[/url]" % [p.id, Defs.GIFT_COST]
+		if not p.at_war.has(0) and not p.trade_pact.has(0):
+			t += " · [url=pact:%d]trade pact[/url] (needs relations %d+)" % [p.id, Defs.PACT_MIN_RELATIONS]
+		if p.at_war.has(0):
+			t += " · [url=peace:%d]offer peace[/url]" % p.id
+		elif p.vassal_of != 0:
+			t += " · [url=war:%d]declare war[/url]" % p.id
+		t += "\n"
+		for s in game.settlements_of(p.id):
+			t += "    %s (%s, %d people): influence %d%%, your culture %d%%, defence %d%s" % [s.name, Defs.TIER_NAMES[s.tier], s.pop,
+				s.influence.get(0, 0.0), Culture.share(s, 0) * 100, War.defence(game, s), "  [color=#ff8080]besieged[/color]" if s.besieged else ""]
+			if p.at_war.has(0):
+				t += "  [url=attack:%d]attack[/url]" % s.id
+			t += "\n"
+	t += "\n[color=#a0a0a0]Take towns by trade (influence %d+ → they petition; build a Trading Post there), by culture (shrines and landmarks nearby, %d%% culture → they defect) or by war (levies march, storm or besiege).[/color]\n" % [Defs.PETITION_INFLUENCE, Defs.DEFECT_SHARE * 100]
 	return t

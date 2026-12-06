@@ -36,7 +36,7 @@ static func target(g: Game, s: Settlement, good: String, urgent := false) -> flo
 
 static func porters(g: Game) -> void:
 	for p in g.polities:
-		var group := g.settlements_of(p.id)
+		var group := g.settlements_of(p.id).filter(func(s: Settlement) -> bool: return not s.besieged)
 		if group.size() < 2:
 			continue
 		var used := {}  # route key -> loads moved this month

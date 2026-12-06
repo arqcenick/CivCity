@@ -72,8 +72,8 @@ static func _grow(g: Game) -> void:
 		if sid < 0:
 			continue
 		var s := g.settlements[sid]
-		if not s.tile_sim or s.abandoned:
-			continue
+		if not s.tile_sim or s.abandoned or not g.polities[s.polity].is_player:
+			continue  # rival towns grow by template (Rivals.stamp), never by an auto-zoner
 		var z := w.zone[i]
 		var lv := w.level[i]
 		var target := target_level(g, s, i) if w.road_access[i] > 0 else 0
@@ -230,7 +230,8 @@ static func _fire(g: Game) -> void:
 				w.burning[i] = Defs.FIRE_MONTHS
 				g.changed[i] = true
 				var sid := w.owner[i]
-				g.log_event("Fire in %s!" % (g.settlements[sid].name if sid >= 0 else "the wilds"), Vector2i(i % w.width, i / w.width), "warn")
+				if sid >= 0 and g.settlements[sid].polity == 0:
+					g.log_event("Fire in %s!" % g.settlements[sid].name, Vector2i(i % w.width, i / w.width), "warn")
 	for i in spreading:
 		var c := Vector2i(i % w.width, i / w.width)
 		for d in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:

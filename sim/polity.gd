@@ -17,6 +17,8 @@ var trade_pact := {}       # polity id -> true
 var vassal_of := -1
 var personality := ""
 var patronage_uses := 0
+var war_start := {}       # polity id -> tick
+var war_score := {}       # polity id -> battles and sieges won minus lost
 var offmap_traded := 0.0   # loads traded with off-map partners last month
 var alive := true
 

@@ -48,7 +48,10 @@ var prices := {}               # good -> price, for settlements with a market
 var traded := 0.0              # loads bought + sold by merchants last month
 var imported := {}             # good -> loads brought in by merchants last month
 var trade_income := 0.0        # state's trade tax from here last month
-var purse := 0.0               # merchant purse: earned off-map, spent on imports
+var purse := 0.0
+var influence := {}            # polity id -> 0..100: how much another polity's merchants and gifts sway this town
+var unrest := 0.0              # control penalty after a conquest, decays
+var besieged := false               # merchant purse: earned off-map, spent on imports
 var recipe_demand := {}         # recipe id -> unmet demand, guides workshop growth
 
 

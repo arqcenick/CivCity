@@ -48,6 +48,7 @@ static func update(g: Game) -> void:
 				"culture": Defs.CONTROL_CULTURE * Culture.share(s, p.id),
 				"roads": Defs.CONTROL_ROAD[road_tier],
 				"admin": -Defs.CONTROL_ADMIN_OVER * over,
+				"unrest": -s.unrest,
 			}
 			var total := 0.0
 			for k in t:

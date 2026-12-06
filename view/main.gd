@@ -42,7 +42,9 @@ func _ready() -> void:
 	for i in int(args.get("ticks", 0)):
 		g.step()
 	_set_game(g)
-	if args.has("at"):
+	if args.get("at", "") == "rival":
+		cam.position = map_view.ground.map_to_local(g.settlements_of(1)[0].center)
+	elif args.has("at"):
 		var xy: PackedStringArray = args.at.split(",")
 		cam.position = map_view.ground.map_to_local(Vector2i(int(xy[0]), int(xy[1])))
 	_set_speed(0 if args.has("shot") else 1)
@@ -158,6 +160,11 @@ func _command(name: String) -> void:
 				ui.hide_extra()
 			else:
 				ui.show_extra(ui.progress_text(), "progress")
+		"diplomacy":
+			if ui.extra_panel.visible and ui.extra_kind == "diplomacy":
+				ui.hide_extra()
+			else:
+				ui.show_extra(ui.diplomacy_text(), "diplomacy")
 		"close":
 			ui.hide_extra()
 		"overlay":
@@ -179,6 +186,10 @@ func _settlement_command(name: String) -> void:
 		return
 	if parts.size() < 2 or not parts[1].is_valid_int():
 		return
+	if _diplomacy_command(parts):
+		ui.show_extra(ui.diplomacy_text(), "diplomacy")
+		_after_change()
+		return
 	var s := game.settlements[int(parts[1])]
 	if s.polity != 0:
 		return
@@ -193,6 +204,66 @@ func _settlement_command(name: String) -> void:
 		"priority":
 			s.priority = not s.priority
 	_after_change()
+
+
+## Diplomacy panel links. Returns true if the command was one of them.
+func _diplomacy_command(parts: PackedStringArray) -> bool:
+	var me := game.player()
+	var n := int(parts[1])
+	var why := ""
+	match parts[0]:
+		"gift":
+			why = Rivals.gift(game, me, game.polities[n])
+			if why == "":
+				why = "Gift sent to %s." % game.polities[n].name
+		"pact":
+			why = Rivals.sign_pact(game, me, game.polities[n])
+			if why == "":
+				why = "Trade pact signed."
+		"war":
+			Rivals.declare_war(game, me, game.polities[n])
+		"peace":
+			why = Rivals.offer_peace(game, game.polities[n])
+			if why == "":
+				why = "Peace."
+		"attack":
+			why = _attack(game.settlements[n])
+		"recall":
+			for a in game.armies:
+				if a.id == n and a.polity == 0:
+					if a.state == "home":
+						War.disband(game, a)
+					else:
+						War._go_home(game, a)
+					break
+		"fate":
+			why = War.decide(game, n, parts[2])
+		"accept":
+			why = Rivals.accept_petition(game, game.settlements[n])
+		"decline":
+			game.petitions.erase(n)
+		_:
+			return false
+	if why != "":
+		ui.show_toast(why)
+	return true
+
+
+## Sends an idle levy, or raises one at your settlement nearest to the target.
+func _attack(target: Settlement) -> String:
+	for a in game.armies:
+		if a.polity == 0 and a.state == "home" and not game.pending_capture.has(a.target):
+			return War.send(game, a, target)
+	var home: Settlement = null
+	for s in game.settlements_of(0):
+		if s.workers() * Defs.LEVY_SHARE >= 5.0 and (home == null or Vector2(s.center).distance_to(Vector2(target.center)) < Vector2(home.center).distance_to(Vector2(target.center))):
+			home = s
+	if home == null:
+		return "no settlement can raise a levy"
+	var a := War.raise_levy(game, home)
+	if a.is_empty():
+		return "too few men"
+	return War.send(game, a, target)
 
 
 func _process(delta: float) -> void:
@@ -222,6 +293,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			KEY_F9: _command("load")
 			KEY_O: _command("overlay")
 			KEY_I: _command("progress")
+			KEY_P: _command("diplomacy")
 			KEY_ESCAPE:
 				_select_tool({"key": "select", "kind": "select", "arg": ""})
 				ui.hide_extra()

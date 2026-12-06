@@ -95,13 +95,52 @@ const OFFMAP_GOODS := {"mountain_pass": ["ore", "tin", "wool"], "river_mouth": [
 	"road": ["tools", "bronze", "wool"]}
 const OFFMAP_NAMES := {"mountain_pass": "Highland traders", "river_mouth": "Sea traders", "road": "Caravans"}
 
+# --- Rivals and diplomacy ----------------------------------------------------------
+const RIVAL_NAMES := ["Arveni", "Belcor", "Cadmen", "Durrow", "Eskari", "Folwen"]
+const RIVAL_COLORS := [Color(0.85, 0.3, 0.3), Color(0.35, 0.6, 0.95), Color(0.75, 0.45, 0.9), Color(0.3, 0.8, 0.7)]
+const PERSONALITIES := ["aggressive", "mercantile", "pious", "expansionist"]
+const PERSONALITY_RELATION := {"aggressive": -25.0, "mercantile": 10.0, "pious": 0.0, "expansionist": -10.0}
+const RIVAL_START_POP := Vector2(160, 280)
+const RIVAL_HOUSING_SLACK := 1.12   # stamped housing per resident
+const RIVAL_POP_CAP := [420, 1100, 2100, 4000, 8000]  # per town, by age: rivals stop stamping houses here
+const RIVAL_EXPANSIONIST_CAP := 1.3
+const RIVAL_FARM_SHARE := 1.0       # of workers they plan farm jobs for
+const RELATION_DRIFT := 0.05        # per month toward the target
+const BORDER_RANGE := 70.0          # settlements this close rub against each other
+const BORDER_FRICTION := 15.0
+const WAR_GRUDGE := 40.0
+const GIFT_COST := 100.0
+const GIFT_RELATIONS := 8.0
+const GIFT_INFLUENCE := 4.0
+const PACT_MIN_RELATIONS := 20.0
+const TARIFF := 0.15                # x base price per load across a border without a trade pact
+const TRADEPOST_INFLUENCE := 25.0
+const INFLUENCE_TRADE := 70.0       # target influence at 100% of their trade being with you
+const INFLUENCE_DRIFT := 0.05
+const PETITION_INFLUENCE := 75.0
+const CULTURE_PUSH := 0.002         # share per month per faith building within range
+const CULTURE_RANGE := 60.0
+const DEFECT_SHARE := 0.6
+const OCCUPATION_UNREST := 30.0     # control penalty after conquest, -1 per month
+const TRIBUTE_SHARE := 0.25         # of a vassal's taxes
+
+# --- War ----------------------------------------------------------------------
+const LEVY_SHARE := 0.3             # of a settlement's workers
+const MARCH_SLOWDOWN := 3.0         # armies travel at a third of cart speed
+const ATTRITION := 0.02             # per month in the field
+const WINTER_ATTRITION := 0.06      # Nov..Feb
+const HUNGER_ATTRITION := 0.15
+const STORM_RATIO := 1.25           # attack must beat defence x (1 + walls) x this to storm
+const SIEGE_MILITIA := 0.15         # of pop fights when besieged
+const WAR_MIN_MONTHS := 12          # before the AI considers peace while not losing
+
 # --- Raids ------------------------------------------------------------------
 const RAID_MONTHS := [3, 4, 5, 6, 7, 8]   # Apr..Sep
 const RAID_START_TICK := 21               # first raiding season: year 2
 const RAID_CHANCE := 0.025                # per settlement per raid month, before modifiers
 const RAID_STRENGTH := 8.0                # + RAID_GROWTH per year
-const RAID_GROWTH := 2.5
-const RAID_STRENGTH_CAP := 80.0
+const RAID_GROWTH := 1.5
+const RAID_STRENGTH_CAP := 50.0
 const MILITIA_PER_PERSON := 0.05
 const WALL_DEFENCE := 30.0                # at protection 1.0
 const GARRISON_DEFENCE := 2.0             # per garrison point
@@ -216,6 +255,9 @@ const BUILDINGS := {
 		"effect": "faith", "learning": 3.0, "upkeep": 3.0, "unique": true, "min_age": 1, "group": "Landmarks",
 		"desc": "Bronze Age landmark: needed to enter the Iron Age."},
 	# Extraction camps: outside = may stand beyond the settlement radius (within 25 tiles); housing = worker huts.
+	"tradepost": {"name": "Trading Post", "short": "Trade post", "size": 1, "cost": {"wealth": 200.0, "wood": 40.0}, "upkeep": 1.0,
+		"foreign": true, "requires": "trade", "group": "Diplomacy",
+		"desc": "Built inside a rival town: +25 influence there (the economic takeover route)."},
 	"lumber": {"name": "Lumber Camp", "short": "Lumber", "size": 1, "cost": {"wealth": 30.0}, "outside": true, "site": "forest",
 		"extract": "wood", "jobs": 10.0, "housing": 10.0, "upkeep": 0.3, "group": "Camps"},
 	"quarry": {"name": "Quarry", "size": 1, "cost": {"wealth": 50.0, "wood": 10.0}, "outside": true, "site": "stone", "on_mountain": true,
@@ -250,6 +292,7 @@ const BLOCK_STYLE := {
 	"fishery": [0.5, 6, Color(0.5, 0.4, 0.28), Color(0.35, 0.55, 0.7)],
 	"stones": [0.5, 22, Color(0.6, 0.6, 0.58), Color(0.5, 0.5, 0.48)],
 	"temple": [0.85, 26, Color(0.85, 0.8, 0.65), Color(0.75, 0.45, 0.25)],
+	"tradepost": [0.6, 10, Color(0.6, 0.5, 0.35), Color(0.95, 0.8, 0.3)],
 	"wall": [0.9, 9, Color(0.45, 0.33, 0.2), Color(0.55, 0.42, 0.25)],
 	"wall2": [0.95, 12, Color(0.62, 0.6, 0.56), Color(0.7, 0.68, 0.64)],
 }

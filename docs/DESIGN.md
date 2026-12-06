@@ -447,3 +447,21 @@ tools/         Blender render template, palette quantizer, balance report script
 
 **Open:**
 - **Slavery / bondage**: it was a core labor institution for this whole period. Should it be a law with its costs, or left out? This is a decision about tone. Needed by M5.
+
+## 22. Implementation notes (M0.5–M4)
+
+Where the build differs from the text above, and why:
+- **Data lives in `sim/defs.gd` constants**, not JSON: typed, checked at compile time, one place to tune.
+- **Porters stay after markets arrive.** The state keeps moving food and inputs between its own settlements;
+  merchants trade on top of that (between markets and across borders) and their profit is taxed.
+- **Merchant purse is for off-map trade only**: exports to the edge links fill it, imports spend it.
+  Hauling off-road to the map edge doesn't pay, so off-map trade needs roads.
+- **Innovations**: every available innovation advances in parallel (floor rate + best driver, × learning),
+  plus diffusion from neighbours and off-map trade. Patronage adds 35% of the cost, dearer each use.
+  Rivals advance ages without building landmarks (implied).
+- **Rival towns** are real tiles stamped from one template (street grid every 4 tiles, houses outward,
+  markets with Trade, farmland ring, one watch post per tier). Growth stops at a per-age population cap.
+- **Armies** fight only at settlements (storm if attack ≥ 1.25 × defence × (1 + walls), else siege until
+  the town's food runs out). No field battles yet; marching takes route days × 3.
+- **Culture route**: your faith buildings within 60 tiles push a rival town's culture toward yours.
+- **Raids** are resolved as totals (no raider units on the map); a red marker shows where they struck.

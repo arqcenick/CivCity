@@ -135,7 +135,7 @@ static func age_missing(g: Game, p: Polity) -> Array[String]:
 	if pop < Defs.AGE_MIN_POP[p.age]:
 		out.append("population %d/%d" % [pop, Defs.AGE_MIN_POP[p.age]])
 	var landmark: String = Defs.LANDMARKS[p.age]
-	if landmark != "" and Buildings.count(g, p.id, landmark) == 0:
+	if landmark != "" and p.is_player and Buildings.count(g, p.id, landmark) == 0:  # rivals' landmarks are implied
 		out.append("the " + Defs.BUILDINGS[landmark].name)
 	return out
 
@@ -145,4 +145,4 @@ static func _check_age(g: Game, p: Polity) -> void:
 		return
 	p.age += 1
 	p.patronage_uses = 0
-	g.log_event("%s %s the %s!" % [p.name, "enter" if p.is_player else "enters", Defs.AGE_NAMES[p.age]], Vector2i(-1, -1), "good" if p.is_player else "info")
+	g.log_event("%s %s the %s!" % [p.name.capitalize(), "enter" if p.is_player else "enters", Defs.AGE_NAMES[p.age]], Vector2i(-1, -1), "good" if p.is_player else "info")

@@ -19,6 +19,8 @@ func _draw() -> void:
 	for e in game.events:
 		if e.kind == "raid" and game.tick - e.tick <= 3:
 			_dot(e.pos + Vector2i(2, -2), Color(1.0, 0.15, 0.1), 9.0 * s)
+	for a in game.armies:
+		_army(a, s, font)
 	for st in game.settlements:
 		if st.abandoned:
 			continue
@@ -35,3 +37,23 @@ func _dot(cell: Vector2i, color: Color, r: float) -> void:
 	var p := layer.map_to_local(cell)
 	draw_circle(p, r * 1.4, Color.BLACK)
 	draw_circle(p, r, color)
+
+
+func _army(a: Dictionary, s: float, font: Font) -> void:
+	var cell: Vector2i = game.settlements[a.home].center + Vector2i(-2, 2)
+	var path: Array = a.path
+	if a.state == "siege" or (a.state == "home" and a.target >= 0):
+		cell = game.settlements[a.target].center + Vector2i(-3, 3)
+	elif (a.state == "march" or a.state == "return") and path.size() > 1:
+		var f := clampf(1.0 - a.days_left / maxf(a.days_total, 1.0), 0.0, 1.0)
+		if a.state == "return":
+			f = 1.0 - f
+		cell = path[int(f * (path.size() - 1))]
+	var p := layer.map_to_local(cell)
+	draw_set_transform(p, 0.0, Vector2(s, s))
+	var col: Color = game.polities[a.polity].color
+	draw_line(Vector2(0, 0), Vector2(0, -30), Color.BLACK, 3.0)
+	draw_rect(Rect2(1, -30, 18, 12), col)
+	draw_rect(Rect2(1, -30, 18, 12), Color.BLACK, false, 1.0)
+	draw_string(font, Vector2(-10, 14), "%d" % a.men, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color.WHITE)
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)

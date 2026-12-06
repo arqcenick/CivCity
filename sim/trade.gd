@@ -15,7 +15,7 @@ static func step(g: Game) -> void:
 		s.imported = {}
 		s.trade_income = 0.0
 		s.prices = {}
-		if s.abandoned or not g.polities[s.polity].knows("trade") or s.employed.get("market", 0.0) <= 0.0:
+		if s.abandoned or s.besieged or not g.polities[s.polity].knows("trade") or s.employed.get("market", 0.0) <= 0.0:
 			continue
 		markets.append(s)
 		room[s] = s.employed.market * Defs.MARKET_LOADS_PER_JOB
@@ -53,6 +53,8 @@ static func _haul(g: Game, a: Settlement, b: Settlement, room: Dictionary) -> vo
 		var base: float = Defs.BASE_PRICE[good]
 		var keep: float = maxf(0.05, 1.0 - r.loss * r.days) if good == "food" else 1.0
 		var gap: float = b.prices[good] * keep - a.prices[good] - base * Defs.HAUL_COST_PER_DAY * r.days
+		if a.polity != b.polity and not pa.trade_pact.has(b.polity):
+			gap -= base * Defs.TARIFF
 		if gap <= 0.0:
 			continue
 		# Only what is above the seller's reserve, and only half the buyer's shortfall (no ping-pong).

@@ -3,14 +3,32 @@
 A civilization city-builder from the Neolithic to the High Medieval age, played on one shared
 map of a river valley. Built with Godot 4.7 (GDScript).
 
-Status: **M0** — map generator and map view. See [docs/DESIGN.md](docs/DESIGN.md) for the design.
+Status: **M4, the first playable**: a zoned capital, outposts and camps, innovations and ages
+(Neolithic → Iron), markets and off-map trade, three rival towns, diplomacy and war.
+See [docs/DESIGN.md](docs/DESIGN.md) for the design.
 
-**Play in the browser:** https://arqcenick.github.io/CivCity/
+**Play in the browser:** https://arqcenick.github.io/CivCity/ (if you see an old build, hard-refresh with Ctrl+Shift+R)
 
-Controls: WASD / arrows / right-drag to pan, mouse wheel to zoom, R for a new map.
+## How to play
+
+- **Roads and zones**: lay a *Path* (drag), then drag *Housing* and *Farmland* beside it; lots develop
+  within 3 tiles of a road. Hover a tile to see why it isn't growing.
+- **Services**: wells, storehouses and shrines let huts become houses (with pottery, cloth and tools).
+- **Food**: harvest is in September. Porters move food and goods between your settlements over roads.
+- **Outposts**: *Outpost* founds a new settlement (20 settlers, admin capacity, 30+ tiles from others).
+  Put *Camps* (lumber, quarry, clay, mines, fishery) on resources; promote outposts from their panel.
+- **Raids** come in spring and summer: watch posts, palisades (drag a closed ring) and people defend.
+- **Progress** (I): innovations come from what your people do. Build the age's landmark to advance.
+- **Diplomacy** (P): gifts, trade pacts, war. Take rival towns by trade (Trading Post, influence → petition),
+  by culture (shrines nearby → they defect) or by war (levies storm or besiege; then occupy, sack or vassalize).
+
+Controls: WASD / arrows / right-drag to pan, wheel to zoom, Space pause, 1–3 speed, O overlays,
+I progress, P diplomacy, F5 save, F9 load, Esc select tool.
 
 ## Development
 
 - Run tests: `godot --headless --path . -s tests/run.gd`
-- Run with options: `godot --path . -- --seed=42 --size=512 --zoom=0.5` (also `--bench`, `--shot=out.png`)
+- Balance report: `godot --headless --path . -s tools/balance_report.gd -- --years=10`
+- Run with options: `godot --path . -- --seed=42 --size=512 --zoom=0.5 --demo --ticks=120 --cmd=diplomacy --at=rival`
+  (also `--bench`, `--shot=out.png`)
 - Deploy the web build to GitHub Pages: `powershell -File tools/deploy_web.ps1`

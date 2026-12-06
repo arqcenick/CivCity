@@ -23,8 +23,9 @@ static func to_dict(g: Game) -> Dictionary:
 	}
 
 
-static func from_dict(d: Dictionary) -> Game:
-	assert(d.version == VERSION, "unsupported save version")
+static func from_dict(src: Dictionary) -> Game:
+	assert(src.version == VERSION, "unsupported save version")
+	var d := src.duplicate(true)  # never share arrays/dicts (buildings, armies) with the source game
 	var wd: Dictionary = d.world
 	var w := World.new(wd.width, wd.height, wd.map_seed)
 	_apply(w, wd)

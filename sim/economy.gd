@@ -191,6 +191,9 @@ static func taxes(g: Game) -> void:
 		t *= Defs.TAX_FLOOR + (1.0 - Defs.TAX_FLOOR) * s.control / 100.0
 		if not p.knows("coinage"):
 			t *= 1.0 - Defs.TRIBUTE_LOSS
+		if p.vassal_of >= 0:
+			g.polities[p.vassal_of].treasury += t * Defs.TRIBUTE_SHARE
+			t *= 1.0 - Defs.TRIBUTE_SHARE
 		s.tax_last = t
 		p.treasury += t
 	for p in g.polities:
