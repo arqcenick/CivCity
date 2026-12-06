@@ -12,6 +12,7 @@ static func step(g: Game) -> void:
 	var room := {}
 	for s in g.settlements:
 		s.traded = 0.0
+		s.offmap_loads = 0.0
 		s.imported = {}
 		s.trade_income = 0.0
 		s.prices = {}
@@ -157,4 +158,5 @@ static func _offmap(g: Game, s: Settlement, room: Dictionary) -> void:
 				cap -= amount
 				s.traded += amount
 				p.offmap_traded += amount
+				s.offmap_loads += amount
 				s.prices[good] = price(g, s, good)

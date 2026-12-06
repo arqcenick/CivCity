@@ -26,6 +26,7 @@ var next_army := 0
 var pending_capture: Array = []   # settlement ids the player took and must decide about
 var petitions: Array = []         # settlement ids asking to join the player
 var game_over := false
+var plague := {}               # {eta: months} while news of a plague is spreading
 var offmap_routes := {}         # Vector2i(settlement, edge link) -> route (cache)
 
 
@@ -104,6 +105,9 @@ func step() -> void:
 	Trade.step(self)
 	Economy.consume(self)
 	Economy.population(self)
+	Ecology.step(self)
+	Health.step(self)
+	Culture.step(self)
 	Governance.update(self)
 	Economy.taxes(self)
 	Progress.step(self)
@@ -208,8 +212,7 @@ func zone_cells(cells: Array[Vector2i], z: int) -> int:
 		var i := world.idx(c.x, c.y)
 		if world.zone[i] == z:
 			continue
-		if world.terrain[i] == World.Terrain.FOREST:
-			world.terrain[i] = World.Terrain.GRASS
+		if world.clear_forest(i):
 			settlement_at(c).add("wood", Defs.FOREST_CLEAR_WOOD)
 			routes.roads_changed([c])
 		world.zone[i] = z
@@ -395,8 +398,7 @@ func _force_building(type: String, c: Vector2i, sid: int, pid: int) -> int:
 			var i := world.idx(c.x + dx, c.y + dy)
 			if world.zone[i] != 0:
 				_clear_zone(i)
-			if world.terrain[i] == World.Terrain.FOREST:
-				world.terrain[i] = World.Terrain.GRASS
+			world.clear_forest(i)
 			world.building[i] = b.id
 			changed[i] = true
 	cover_dirty = true
@@ -655,7 +657,7 @@ func secede(s: Settlement) -> Polity:
 
 ## Extra state from later systems goes through these two hooks.
 func save_extra() -> Dictionary:
-	return {"armies": armies, "next_army": next_army, "pending_capture": pending_capture, "petitions": petitions, "game_over": game_over}
+	return {"armies": armies, "next_army": next_army, "pending_capture": pending_capture, "petitions": petitions, "game_over": game_over, "plague": plague}
 
 
 func load_extra(d: Dictionary) -> void:
@@ -664,3 +666,4 @@ func load_extra(d: Dictionary) -> void:
 	pending_capture = d.get("pending_capture", [])
 	petitions = d.get("petitions", [])
 	game_over = d.get("game_over", false)
+	plague = d.get("plague", {})

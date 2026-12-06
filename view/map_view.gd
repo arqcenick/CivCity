@@ -5,8 +5,8 @@ extends Node2D
 ## refresh() redraws only the tiles the sim marked in game.changed.
 
 const STRATEGIC_ZOOM := 0.3
-const OVERLAYS := ["", "territory", "water", "store", "faith", "guard"]
-const OVERLAY_COLORS := {"water": Color(0.2, 0.5, 1.0, 0.45), "store": Color(0.95, 0.7, 0.2, 0.45),
+const OVERLAYS := ["", "territory", "water", "store", "faith", "guard", "health", "flood"]
+const OVERLAY_COLORS := {"health": Color(0.3, 0.9, 0.5, 0.45), "water": Color(0.2, 0.5, 1.0, 0.45), "store": Color(0.95, 0.7, 0.2, 0.45),
 	"faith": Color(0.8, 0.4, 0.9, 0.45), "guard": Color(0.9, 0.25, 0.2, 0.45)}
 
 var game: Game
@@ -202,6 +202,19 @@ func _draw_overlay() -> void:
 			var sid := world.owner[i]
 			if sid >= 0:
 				overlay_img.set_pixelv(_cell(i), Color(game.polities[game.settlements[sid].polity].color, 0.3))
+	elif overlay_mode == "flood":
+		# Floodplain shaded by its settlement's flood risk (green where a levee covers it);
+		# brown where forest was cut: the upstream clearings that feed the floods.
+		var levee: PackedByteArray = game.cover.get("levee", PackedByteArray())
+		for i in world.terrain.size():
+			if world.cleared[i] == 1:
+				overlay_img.set_pixelv(_cell(i), Color(0.55, 0.35, 0.15, 0.55))
+			elif world.terrain[i] == World.Terrain.FLOODPLAIN and world.owner[i] >= 0:
+				if not levee.is_empty() and levee[i] == 1:
+					overlay_img.set_pixelv(_cell(i), Color(0.3, 0.9, 0.4, 0.45))
+				else:
+					var risk := game.settlements[world.owner[i]].flood_risk
+					overlay_img.set_pixelv(_cell(i), Color(0.2, 0.4, 1.0, clampf(0.2 + risk * 1.5, 0.2, 0.8)))
 	elif game.cover.has(overlay_mode):
 		var a: PackedByteArray = game.cover[overlay_mode]
 		var col: Color = OVERLAY_COLORS[overlay_mode]

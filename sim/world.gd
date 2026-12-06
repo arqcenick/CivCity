@@ -25,6 +25,7 @@ var owner := PackedInt32Array()      # settlement id whose radius covers the til
 var wall := PackedByteArray()        # 0 none, else wall tier
 var inside := PackedByteArray()      # 1 if enclosed by walls
 var burning := PackedByteArray()     # months left burning
+var cleared := PackedByteArray()     # 1 where forest was cut down (the watershed remembers)
 var start_site := Vector2i.ZERO
 var rival_sites: Array[Vector2i] = []
 var edge_links: Array[Dictionary] = []  # {pos: Vector2i, kind: String}
@@ -48,6 +49,7 @@ func _init(w: int, h: int, s: int) -> void:
 	wall.resize(w * h)
 	inside.resize(w * h)
 	burning.resize(w * h)  # Packed arrays resize with zeros
+	cleared.resize(w * h)
 	building.resize(w * h)
 	building.fill(-1)
 	owner.resize(w * h)
@@ -111,3 +113,12 @@ func recompute_inside() -> void:
 		if x < width - 1: queue.append(i + 1)
 		if y > 0: queue.append(i - width)
 		if y < height - 1: queue.append(i + width)
+
+
+## Cuts down a forest tile (farmland, buildings, lumber). Returns true if there was forest.
+func clear_forest(i: int) -> bool:
+	if terrain[i] != Terrain.FOREST:
+		return false
+	terrain[i] = Terrain.GRASS
+	cleared[i] = 1
+	return true

@@ -52,7 +52,7 @@ func _ready() -> void:
 		b.pressed.connect(func() -> void: speed_selected.emit(k))
 		hb.add_child(b)
 		speed_buttons.append(b)
-	for c in [["Progress", "progress", "Innovations and ages (I)"], ["Diplomacy", "diplomacy", "Rivals, wars and takeovers (P)"], ["Government", "government", "Estates, laws, government and fiefs (G)"], ["Overlay", "overlay", "Cycle overlays: territory, water, storehouses, shrines, guards (O)"],
+	for c in [["Progress", "progress", "Innovations and ages (I)"], ["Diplomacy", "diplomacy", "Rivals, wars and takeovers (P)"], ["Government", "government", "Estates, laws, government and fiefs (G)"], ["Overlay", "overlay", "Cycle overlays: territory, water, storehouses, shrines, guards, health, flood risk (O)"],
 			["Save", "save", "Save (F5)"], ["Load", "load", "Load (F9)"], ["New map", "new", "Start a new game on a new map"]]:
 		var b := Button.new()
 		b.text = c[0]
@@ -289,6 +289,20 @@ func settlement_text(s: Settlement) -> String:
 	t += "Defence %d (garrison %d, walls %d%%, militia)  ·  raid risk %.1f%%/mo in season
 " % [Raids.defence(s), s.garrison,
 		s.walled_share * 100, Raids.chance(game, s) * 100]
+	t += "Health %d%% (water %d%%, healers %d%%)" % [s.health * 100, s.water_share * 100, s.healer_share * 100]
+	if s.sick > 0.0:
+		t += "  [color=#ff7070]%s: %d%% ill, %d dead[/color]" % ["PLAGUE" if s.virulence > 1.0 else "sickness", s.sick * 100, s.sick_dead]
+	t += "
+Flood risk %d%%/spring (upstream forest %d%% cleared)%s
+" % [s.flood_risk * 100,
+		Ecology.upstream_cleared(game, s.center) * 100, "  · silt +%d%% at harvest" % int(s.silt * 100) if s.silt > 0.0 else ""]
+	if Culture.share(s, s.polity) < 0.99:
+		var cs: Array[String] = []
+		for pid in s.culture:
+			if s.culture[pid] >= 0.01:
+				cs.append("%s %d%%" % [game.polities[pid].name, s.culture[pid] * 100])
+		t += "Culture: %s
+" % ", ".join(cs)
 	if not s.prices.is_empty() or s.traded > 0.0 or s.purse > 0.0:
 		var pr: Array[String] = []
 		for good in ["food", "wood", "stone", "tools", "pottery", "cloth", "tin", "bronze"]:

@@ -36,8 +36,9 @@ static func _produce(g: Game, s: Settlement, harvest: bool) -> void:
 		tools_bonus = Defs.TOOLS_FARM_BONUS
 	s.crop += farmers * Defs.FARM_YIELD * s.farm_mult * Progress.farm_bonus(p) * tools_bonus
 	if harvest:
-		_gain(s, "food", s.crop * (Defs.DROUGHT_YIELD if g.drought else 1.0))
+		_gain(s, "food", s.crop * (Defs.DROUGHT_YIELD if g.drought else 1.0) * (1.0 + s.silt))
 		s.crop = 0.0
+		s.silt = 0.0
 	s.employed["farm"] = farmers
 
 	var herders := minf(free, s.pasture_jobs)

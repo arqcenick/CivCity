@@ -246,6 +246,35 @@ const RESERVE_MONTHS := 3         # food kept back beyond what is needed until t
 const DROUGHT_CHANCE := 0.08
 const DROUGHT_YIELD := 0.6
 
+# --- Watershed (M6) -----------------------------------------------------------
+const FLOOD_MONTH := 3                # April: spring floods
+const FLOOD_BASE := 0.04              # chance per spring with the catchment untouched
+const FLOOD_DEFOREST := 1.0           # + this x the cleared share of the upstream forest
+const CATCHMENT_UP := 60              # rows upstream (north) of a settlement that drain to it
+const CATCHMENT_HALF_WIDTH := 30
+const SILT_BONUS := 0.25              # next harvest +25% at 100% of the fields flooded
+const LUMBER_CUT_MONTHS := 2          # a working lumber camp clears a forest tile this often
+const LUMBER_RANGE := 6               # ...within this many tiles; none left -> it closes
+
+# --- Health and disease (M6) ------------------------------------------------------
+const OUTBREAK_CHANCE := 0.004        # per month, x (1.2 - health) x size
+const OUTBREAK_MIN_POP := 150.0
+const OUTBREAK_SEED := 0.02           # share sick when it starts
+const INFECTION := 1.0                # growth x (1.3 - health); above RECOVERY it spreads
+const RECOVERY := 0.5                 # share of the sick recovering (and immune) per month
+const SICK_DEATHS := 0.06             # of the sick per month, x virulence
+const IMMUNITY_LOSS := 0.01           # per month
+const SPREAD_PER_LOAD := 0.002        # sick share carried per load moved from a sick town
+const PLAGUE_CHANCE := [0.0, 0.03, 0.05, 0.08, 0.15]  # per year, by the most advanced age in the valley
+const PLAGUE_WARNING := Vector2i(6, 10)  # months between the news and its arrival
+const PLAGUE_VIRULENCE := 2.0
+const PLAGUE_SEED_PER_LOAD := 0.002
+const PLAGUE_SEED_MAX := 0.05
+
+# --- Culture drift (M6) --------------------------------------------------------
+const ASSIMILATION := 0.0015          # per month toward the ruler's culture (decades)
+const TRADE_CONTACT := 0.00002        # culture carried per load across a border
+
 const EXTRACT_RATE := {"wood": 2.0, "stone": 1.0, "clay": 2.0, "ore": 1.0, "tin": 0.5, "food": 2.0}
 
 ## Workshop recipes: inputs and outputs per worker per month; `requires` is an innovation id ("" = none).
@@ -324,6 +353,10 @@ const BUILDINGS := {
 	"tradepost": {"name": "Trading Post", "short": "Trade post", "size": 1, "cost": {"wealth": 200.0, "wood": 40.0}, "upkeep": 1.0,
 		"foreign": true, "requires": "trade", "group": "Diplomacy",
 		"desc": "Built inside a rival town: +55 base influence there (the economic takeover route)."},
+	"herbalist": {"name": "Herbalist", "size": 1, "cost": {"wealth": 50.0, "wood": 10.0}, "radius": 8, "effect": "health", "upkeep": 0.5,
+		"desc": "Healers: better health for homes nearby, so sickness spreads less."},
+	"levee": {"name": "Levee", "size": 1, "cost": {"wealth": 40.0, "wood": 20.0}, "radius": 5, "effect": "levee", "site": "river", "upkeep": 0.2,
+		"desc": "Must touch the river. Protects floodplain lots within 5 tiles from spring floods (and from their silt)."},
 	"lumber": {"name": "Lumber Camp", "short": "Lumber", "size": 1, "cost": {"wealth": 30.0}, "outside": true, "site": "forest",
 		"extract": "wood", "jobs": 10.0, "housing": 10.0, "upkeep": 0.3, "group": "Camps"},
 	"quarry": {"name": "Quarry", "size": 1, "cost": {"wealth": 50.0, "wood": 10.0}, "outside": true, "site": "stone", "on_mountain": true,
@@ -350,6 +383,8 @@ const BLOCK_STYLE := {
 	"market": [0.8, 6, Color(0.6, 0.5, 0.35), Color(0.8, 0.3, 0.25)],
 	"seat": [0.75, 18, Color(0.75, 0.7, 0.6), Color(0.35, 0.3, 0.55)],
 	"dock": [0.8, 3, Color(0.45, 0.32, 0.2), Color(0.5, 0.38, 0.24)],
+	"herbalist": [0.55, 8, Color(0.62, 0.56, 0.45), Color(0.35, 0.6, 0.35)],
+	"levee": [0.9, 2, Color(0.5, 0.42, 0.3), Color(0.42, 0.52, 0.3)],
 	"lumber": [0.5, 8, Color(0.45, 0.32, 0.2), Color(0.3, 0.5, 0.25)],
 	"quarry": [0.6, 5, Color(0.6, 0.6, 0.58), Color(0.7, 0.7, 0.68)],
 	"claypit": [0.6, 3, Color(0.6, 0.45, 0.3), Color(0.72, 0.5, 0.35)],

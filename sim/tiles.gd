@@ -3,7 +3,7 @@ extends RefCounted
 ## Tile-level simulation for settlements with tile_sim: coverage, lot growth, fire,
 ## and recounting tiles into the settlement capacities the economy runs on.
 
-const COVER_EFFECTS := ["water", "store", "faith", "guard"]
+const COVER_EFFECTS := ["water", "store", "faith", "guard", "health", "levee"]
 
 
 static func step(g: Game) -> void:
@@ -255,6 +255,8 @@ static func recount(g: Game) -> void:
 	var field_weight := {}
 	var housing_tiles := {}
 	var inside_tiles := {}
+	var water_tiles := {}
+	var healer_tiles := {}
 	for s in g.settlements:
 		if not s.tile_sim:
 			continue
@@ -271,6 +273,8 @@ static func recount(g: Game) -> void:
 		field_weight[s.id] = 0.0
 		housing_tiles[s.id] = 0
 		inside_tiles[s.id] = 0
+		water_tiles[s.id] = 0
+		healer_tiles[s.id] = 0
 	var recipe_ids: Array = Defs.RECIPES.keys()
 	for i in g.zoned.keys():
 		var sid := w.owner[i]
@@ -283,6 +287,8 @@ static func recount(g: Game) -> void:
 				s.housing[lv - 1] += Defs.HOUSING_PER_LEVEL[lv - 1]
 				housing_tiles[sid] += 1
 				inside_tiles[sid] += w.inside[i]
+				water_tiles[sid] += g.cover.water[i]
+				healer_tiles[sid] += g.cover.health[i]
 			World.Zone.FARM:
 				var t := w.terrain[i]
 				if Defs.FIELD_MULT.has(t):
@@ -308,7 +314,7 @@ static func recount(g: Game) -> void:
 			s.has_granary = true
 		if b.type == "dock":
 			s.has_dock = true
-		if d.has("extract"):
+		if d.has("extract") and not b.get("exhausted", false):
 			s.extract_jobs[d.extract] = s.extract_jobs.get(d.extract, 0.0) + d.jobs
 	for s in g.settlements:
 		if not s.tile_sim:
@@ -317,6 +323,8 @@ static func recount(g: Game) -> void:
 		if s.fief:
 			s.garrison += Defs.FIEF_GARRISON
 		s.walled_share = float(inside_tiles[s.id]) / housing_tiles[s.id] if housing_tiles[s.id] > 0 else 0.0
+		s.water_share = float(water_tiles[s.id]) / housing_tiles[s.id] if housing_tiles[s.id] > 0 else 1.0
+		s.healer_share = float(healer_tiles[s.id]) / housing_tiles[s.id] if housing_tiles[s.id] > 0 else 0.0
 		s.protection = maxf(s.walled_share, minf(s.garrison / 20.0, 1.0))
 
 

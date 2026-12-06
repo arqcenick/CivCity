@@ -55,7 +55,17 @@ var besieged := false
 var fief := false              # granted to a noble: fixed control, half the taxes, no admin cost
 var fief_influence := 0.0      # the lord's power, 0..100; at 100 they demand more
 var fief_demand := false
-var low_control_months := 0    # consecutive months under Defs.SECEDE_CONTROL               # merchant purse: earned off-map, spent on imports
+var low_control_months := 0    # consecutive months under Defs.SECEDE_CONTROL
+var offmap_loads := 0.0         # loads traded with off-map partners last month
+var flood_risk := 0.0           # chance of a flood next spring
+var silt := 0.0                 # harvest bonus from this spring's flood
+var water_share := 1.0          # share of housing lots with water
+var healer_share := 0.0         # ...and with a herbalist
+var health := 0.5
+var sick := 0.0                 # share of people ill
+var immunity := 0.0             # share recently recovered
+var virulence := 1.0            # 1 fever, 2 plague
+var sick_dead := 0.0            # deaths in the current outbreak
 var recipe_demand := {}         # recipe id -> unmet demand, guides workshop growth
 
 

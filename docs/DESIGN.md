@@ -446,7 +446,7 @@ tools/         Blender render template, palette quantizer, balance report script
 
 - **Slavery / bondage**: left out of the game, as a decision about tone. No law, class or captive mechanic models it.
 
-## 22. Implementation notes (M0.5–M5)
+## 22. Implementation notes (M0.5–M6)
 
 Where the build differs from the text above, and why:
 - **Data lives in `sim/defs.gd` constants**, not JSON: typed, checked at compile time, one place to tune.
@@ -477,6 +477,19 @@ Where the build differs from the text above, and why:
   300 wealth. Revoking angers the elite and may make the lord secede.
 - **Secession**: a non-fief settlement under 10 control for 6 months breaks away as a new polity when the
   elite (or, before there is one, the commons) are below 40 loyalty.
+- **Watershed (M6)**: rivers run from the top edge down, so a settlement's catchment is a box 60 rows
+  upstream and 61 tiles wide. Its flood chance each April is 4% + the cleared share of the forest in that box
+  (`World.cleared` remembers every forest tile cut for farmland, buildings or lumber). A flood takes one level
+  from unprotected floodplain lots; flooded fields give up to +25% at the next harvest. A Levee (touching the
+  river) covers floodplain within 5 tiles. Lumber camps cut a forest tile within 6 every 2 working months and
+  close when none is left. Erosion of cleared hills is not modelled yet.
+- **Health (M6)** = 0.3 + 0.35 × water share + 0.3 × herbalist share − crowding (above 300 people) −
+  dirty workshops. Sickness is one share per settlement: it grows by 1.0 × (1.3 − health) and half the sick
+  recover (and are immune for a while) each month, so it spreads below ~80% health. It travels with porters'
+  and merchants' loads. Plague (×2 deaths) is announced 6–10 months ahead, from the Bronze Age on, and lands
+  where goods came in from off-map last month; Quarantine keeps it out.
+- **Culture drift (M6)**: 0.15%/month of each settlement's culture turns to its ruler's (half-life ~40 years);
+  cross-border trade carries a little culture. A foreign culture lowers control through the existing culture term.
 
 ### Balance pass
 

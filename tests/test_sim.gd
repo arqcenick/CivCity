@@ -109,10 +109,12 @@ func _outpost(g: Game, capital: Settlement, pop: float) -> Settlement:
 func test_porters_feed_outpost_by_road_only() -> void:
 	# Off-road capacity (60/month) cannot feed 150 people; a path (300/month) can.
 	var g1 := make_game(2)
+	g1.drought_chance = 0.0  # about roads, not weather
 	var c1 := _big_farming_town(g1)
 	var o1 := _outpost(g1, c1, 150.0)
 	run_years(g1, 3)
 	var g2 := make_game(2)
+	g2.drought_chance = 0.0
 	var c2 := _big_farming_town(g2)
 	var o2 := _outpost(g2, c2, 150.0)
 	lay_road(g2, c2.center, o2.center, 1)

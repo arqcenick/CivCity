@@ -121,8 +121,7 @@ static func _guard(g: Game, s: Settlement) -> void:
 
 static func _set_lot(g: Game, i: int, z: int, level: int) -> void:
 	var w := g.world
-	if w.terrain[i] == World.Terrain.FOREST:
-		w.terrain[i] = World.Terrain.GRASS
+	w.clear_forest(i)
 	w.zone[i] = z
 	w.level[i] = level
 	g.zoned[i] = true
