@@ -189,3 +189,5 @@ static func taxes(g: Game) -> void:
 			t *= 1.0 - Defs.TRIBUTE_LOSS
 		s.tax_last = t
 		p.treasury += t
+	for p in g.polities:
+		p.treasury -= g.building_upkeep(p.id)

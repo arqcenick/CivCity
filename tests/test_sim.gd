@@ -11,6 +11,7 @@ static func make_game(map_seed := 1) -> Game:
 ## A floodplain farming town: 100 housing tiles, 40 field tiles.
 static func farming_town(g: Game, at: Vector2i, pop := 400.0) -> Settlement:
 	var s := g.add_settlement(0, at, Defs.Tier.HAMLET, "Town")
+	s.tile_sim = false  # capacities are set by hand here, not counted from tiles
 	s.housing = [600.0, 0.0, 0.0]
 	s.farm_jobs = 200.0
 	s.farm_mult = 1.3
@@ -96,6 +97,7 @@ func _big_farming_town(g: Game) -> Settlement:
 func _outpost(g: Game, capital: Settlement, pop: float) -> Settlement:
 	var at := capital.center + Vector2i(40, 0)
 	var o := g.add_settlement(0, at, Defs.Tier.OUTPOST, "Camp")
+	o.tile_sim = false
 	o.housing = [pop, 0.0, 0.0]
 	o.pop = pop
 	o.extract_jobs = {"wood": 40.0}
@@ -139,6 +141,7 @@ func test_migration_is_capped() -> void:
 	var g := make_game(2)
 	var a := farming_town(g, g.world.start_site)
 	var b := g.add_settlement(0, a.center + Vector2i(30, 0), Defs.Tier.HAMLET, "B")
+	b.tile_sim = false
 	b.housing = [5000.0, 0.0, 0.0]
 	a.attractiveness = 0.0
 	b.attractiveness = 1.0

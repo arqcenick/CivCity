@@ -14,6 +14,13 @@ var events: Array[Dictionary] = []
 var flows: Array[Dictionary] = []  # goods moved last tick: {from, to, good, amount} (carts in the view)
 var drought := false
 var drought_chance := Defs.DROUGHT_CHANCE
+# Tile-sim state
+var zoned := {}                 # tile index -> true for every zoned tile
+var changed := {}               # tile index -> true; the view redraws these and clears the set
+var cover := {}                 # effect -> PackedByteArray (see Tiles.COVER_EFFECTS)
+var cover_dirty := true
+var wall_dirty := false
+var river_water := PackedByteArray()
 
 
 func _init(w: World, game_seed: int) -> void:
@@ -92,6 +99,7 @@ func step() -> void:
 	Economy.population(self)
 	Governance.update(self)
 	Economy.taxes(self)
+	Tiles.step(self)
 	routes.refresh()
 	tick += 1
 
@@ -130,3 +138,278 @@ func pay(pid: int, cost: Dictionary, at: Settlement = null) -> bool:
 			s.add(k, -take)
 			left -= take
 	return true
+
+
+# --- Commands (called by the view) ---------------------------------------------
+
+## Sets up a new game: the player's capital hamlet at the map's start site.
+func start_new() -> void:
+	add_polity("Your people", true, Color(1.0, 0.82, 0.25))
+	var s := add_settlement(0, world.start_site, Defs.Tier.HAMLET, "Capital")
+	_force_building("hall", world.start_site, s.id, 0)
+	s.pop = 20.0
+	s.stock = {"food": 1500.0, "wood": 120.0, "stone": 40.0, "tools": 20.0}
+	player().treasury = 600.0
+	Tiles.step(self)
+
+
+func settlement_at(c: Vector2i) -> Settlement:
+	if not world.inb(c):
+		return null
+	var sid := world.owner[world.idx(c.x, c.y)]
+	return settlements[sid] if sid >= 0 else null
+
+
+func _buildable(c: Vector2i) -> bool:
+	if not world.inb(c):
+		return false
+	var i := world.idx(c.x, c.y)
+	var t := world.terrain[i]
+	return t != World.Terrain.MOUNTAIN and t != World.Terrain.RIVER and world.building[i] < 0
+
+
+## "" if the player can zone tile c as z, else the reason.
+func zone_problem(c: Vector2i, z: int) -> String:
+	if not _buildable(c):
+		return "can't build here"
+	var i := world.idx(c.x, c.y)
+	var s := settlement_at(c)
+	if s == null or s.polity != 0:
+		return "outside your settlements"
+	if s.tier == Defs.Tier.OUTPOST:
+		return "outposts can't zone; promote to a hamlet"
+	if world.road[i] > 0:
+		return "road"
+	if Defs.ZONE_REQUIRES.has(z) and not player().knows(Defs.ZONE_REQUIRES[z]):
+		return "needs %s" % Defs.ZONE_REQUIRES[z].capitalize()
+	if z == World.Zone.FARM and world.terrain[i] == World.Terrain.FOREST:
+		return ""  # clearing the forest is part of zoning farmland
+	return ""
+
+
+func zone_cells(cells: Array[Vector2i], z: int) -> int:
+	var n := 0
+	for c in cells:
+		if zone_problem(c, z) != "":
+			continue
+		var i := world.idx(c.x, c.y)
+		if world.zone[i] == z:
+			continue
+		if world.terrain[i] == World.Terrain.FOREST:
+			world.terrain[i] = World.Terrain.GRASS
+			settlement_at(c).add("wood", Defs.FOREST_CLEAR_WOOD)
+			routes.roads_changed([c])
+		world.zone[i] = z
+		world.level[i] = 0
+		world.recipe[i] = 0
+		zoned[i] = true
+		changed[i] = true
+		n += 1
+	return n
+
+
+## Cost of a road on tile c ({} if impossible). Rivers need a bridge.
+func road_cost(c: Vector2i, tier: int) -> Dictionary:
+	if not world.inb(c):
+		return {}
+	var i := world.idx(c.x, c.y)
+	if world.terrain[i] == World.Terrain.MOUNTAIN or world.building[i] >= 0 or world.road[i] >= tier:
+		return {}
+	var cost: Dictionary = Defs.ROAD_COST[tier].duplicate()
+	if world.terrain[i] == World.Terrain.RIVER:
+		for k in Defs.BRIDGE_COST:
+			cost[k] = cost.get(k, 0.0) + Defs.BRIDGE_COST[k]
+	return cost
+
+
+func road_problem(tier: int) -> String:
+	var req: String = Defs.ROAD_REQUIRES[tier]
+	return "" if player().knows(req) else "needs %s" % req.capitalize()
+
+
+func road_cells(cells: Array[Vector2i], tier: int) -> int:
+	if road_problem(tier) != "":
+		return 0
+	var done: Array[Vector2i] = []
+	for c in cells:
+		var cost := road_cost(c, tier)
+		if cost.is_empty() or not pay(0, cost, settlement_at(c)):
+			continue
+		var i := world.idx(c.x, c.y)
+		if world.zone[i] != 0:
+			_clear_zone(i)
+		world.set_road(c, tier)
+		done.append(c)
+		changed[i] = true
+	if not done.is_empty():
+		routes.roads_changed(done)
+	return done.size()
+
+
+func _clear_zone(i: int) -> void:
+	world.zone[i] = 0
+	world.level[i] = 0
+	world.recipe[i] = 0
+	world.burning[i] = 0
+	zoned.erase(i)
+	changed[i] = true
+
+
+## Removes roads, zones and non-centre buildings on the given tiles.
+func bulldoze(cells: Array[Vector2i]) -> int:
+	var n := 0
+	var roads: Array[Vector2i] = []
+	for c in cells:
+		if not world.inb(c):
+			continue
+		var i := world.idx(c.x, c.y)
+		var s := settlement_at(c)
+		if s != null and s.polity != 0:
+			continue
+		if world.building[i] >= 0:
+			var b: Dictionary = buildings[world.building[i]]
+			if b.polity == 0 and not Defs.BUILDINGS[b.type].get("center", false):
+				remove_building(b.id)
+				n += 1
+		if world.zone[i] != 0:
+			_clear_zone(i)
+			n += 1
+		if world.road[i] > 0:
+			world.set_road(c, 0)
+			roads.append(c)
+			changed[i] = true
+			n += 1
+		if world.wall[i] > 0:
+			world.wall[i] = 0
+			changed[i] = true
+			wall_dirty = true
+			n += 1
+	if not roads.is_empty():
+		routes.roads_changed(roads)
+	return n
+
+
+
+## "" if the player may place `type` with its top-left corner at c, else the reason.
+func place_problem(type: String, c: Vector2i, pid := 0) -> String:
+	var d: Dictionary = Defs.BUILDINGS[type]
+	if d.get("center", false):
+		return "founded, not built"
+	if not polities[pid].knows(d.get("requires", "")):
+		return "needs %s" % String(d.requires).capitalize()
+	var size: int = d.size
+	for dy in size:
+		for dx in size:
+			var p := c + Vector2i(dx, dy)
+			if not world.inb(p):
+				return "off the map"
+			var i := world.idx(p.x, p.y)
+			if world.building[i] >= 0 or world.road[i] > 0:
+				return "occupied"
+			var t := world.terrain[i]
+			if t == World.Terrain.RIVER or (t == World.Terrain.MOUNTAIN and not d.get("on_mountain", false)):
+				return "can't build here"
+	var s := settlement_at(c)
+	if d.get("outside", false):
+		if _nearest_own(c, pid, 25) == null:
+			return "must be within 25 tiles of your settlement"
+	elif s == null or s.polity != pid:
+		return "outside your settlements"
+	var site: String = d.get("site", "")
+	if site != "" and not _site_ok(site, c, size):
+		return {"forest": "needs forest nearby", "stone": "needs stone or hills", "ore": "needs an ore deposit",
+			"tin": "needs a tin deposit", "clay": "needs a clay deposit", "river": "needs to touch the river"}[site]
+	if not can_pay(pid, d.cost):
+		return "can't afford"
+	return ""
+
+
+func place(type: String, c: Vector2i, pid := 0) -> int:
+	if place_problem(type, c, pid) != "":
+		return -1
+	var d: Dictionary = Defs.BUILDINGS[type]
+	var s := settlement_at(c)
+	if d.get("outside", false) and (s == null or s.polity != pid):
+		s = _nearest_own(c, pid, 25)
+	pay(pid, d.cost, s)
+	return _force_building(type, c, s.id, pid)
+
+
+func _force_building(type: String, c: Vector2i, sid: int, pid: int) -> int:
+	var d: Dictionary = Defs.BUILDINGS[type]
+	var b := {"id": buildings.size(), "type": type, "pos": c, "size": d.size, "settlement": sid, "polity": pid}
+	buildings.append(b)
+	for dy in d.size:
+		for dx in d.size:
+			var i := world.idx(c.x + dx, c.y + dy)
+			if world.zone[i] != 0:
+				_clear_zone(i)
+			if world.terrain[i] == World.Terrain.FOREST:
+				world.terrain[i] = World.Terrain.GRASS
+			world.building[i] = b.id
+			changed[i] = true
+	cover_dirty = true
+	return b.id
+
+
+func remove_building(bid: int) -> void:
+	var b: Dictionary = buildings[bid]
+	for dy in b.size:
+		for dx in b.size:
+			var i := world.idx(b.pos.x + dx, b.pos.y + dy)
+			world.building[i] = -1
+			changed[i] = true
+	buildings[bid] = null
+	cover_dirty = true
+
+
+func _nearest_own(c: Vector2i, pid: int, max_dist: float) -> Settlement:
+	var best: Settlement = null
+	var best_d := max_dist
+	for s in settlements_of(pid):
+		var d := Vector2(c).distance_to(Vector2(s.center))
+		if d <= best_d:
+			best_d = d
+			best = s
+	return best
+
+
+func _site_ok(site: String, c: Vector2i, size: int) -> bool:
+	for dy in range(-2, size + 2):
+		for dx in range(-2, size + 2):
+			var p := c + Vector2i(dx, dy)
+			if not world.inb(p):
+				continue
+			var i := world.idx(p.x, p.y)
+			var inner := dx >= 0 and dy >= 0 and dx < size and dy < size
+			match site:
+				"forest":
+					if world.terrain[i] == World.Terrain.FOREST: return true
+				"stone":
+					if inner and (world.deposit[i] == World.Deposit.STONE or world.terrain[i] == World.Terrain.HILLS or world.terrain[i] == World.Terrain.MOUNTAIN): return true
+				"ore":
+					if inner and world.deposit[i] == World.Deposit.ORE: return true
+				"tin":
+					if inner and world.deposit[i] == World.Deposit.TIN: return true
+				"clay":
+					if inner and world.deposit[i] == World.Deposit.CLAY: return true
+				"river":
+					if absi(dx - size / 2) <= size and absi(dy - size / 2) <= size and world.terrain[i] == World.Terrain.RIVER and (dx == -1 or dy == -1 or dx == size or dy == size): return true
+	return false
+
+
+func building_upkeep(pid: int) -> float:
+	var t := 0.0
+	for b in buildings:
+		if b != null and b.polity == pid:
+			t += Defs.BUILDINGS[b.type].get("upkeep", 0.0)
+	return t
+
+
+## Extra state from later systems (armies, raiders, ...) goes through these two hooks.
+func save_extra() -> Dictionary:
+	return {}
+
+
+func load_extra(_d: Dictionary) -> void:
+	pass

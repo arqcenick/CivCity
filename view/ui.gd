@@ -1,0 +1,311 @@
+class_name GameUI
+extends CanvasLayer
+## All on-screen panels, built in code. Emits signals; main.gd owns the game and tools.
+
+signal tool_selected(tool: Dictionary)
+signal speed_selected(speed: int)
+signal command(name: String)
+
+const SPEED_LABELS := ["||", ">", ">>", ">>>"]
+
+var game: Game
+var selected: Settlement
+var top: Label
+var info: RichTextLabel
+var hover: Label
+var log_box: RichTextLabel
+var toast: Label
+var demand_bars: Control
+var tool_list: VBoxContainer
+var tool_buttons := {}   # key -> [Button, tool Dictionary]
+var speed_buttons: Array[Button] = []
+var extra_panel: PanelContainer  # innovations / diplomacy (filled by later milestones)
+var extra_text: RichTextLabel
+var current_tool := "select"
+var _toast_left := 0.0
+var _last_event := 0
+
+
+func _ready() -> void:
+	var theme := Theme.new()
+	theme.default_font_size = 13
+	var root := Control.new()
+	root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.theme = theme
+	add_child(root)
+
+	# Top bar
+	var bar := _panel(root, Control.PRESET_TOP_WIDE)
+	bar.offset_bottom = 34
+	var hb := HBoxContainer.new()
+	bar.add_child(hb)
+	top = Label.new()
+	top.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	hb.add_child(top)
+	for k in 4:
+		var b := Button.new()
+		b.text = SPEED_LABELS[k]
+		b.toggle_mode = true
+		b.tooltip_text = ["Pause (Space)", "Normal speed (1)", "Fast (2)", "Fastest (3)"][k]
+		b.pressed.connect(func() -> void: speed_selected.emit(k))
+		hb.add_child(b)
+		speed_buttons.append(b)
+	for c in [["Overlay", "overlay", "Cycle overlays: territory, water, storehouses, shrines, guards (O)"],
+			["Save", "save", "Save (F5)"], ["Load", "load", "Load (F9)"], ["New map", "new", "Start a new game on a new map"]]:
+		var b := Button.new()
+		b.text = c[0]
+		b.tooltip_text = c[2]
+		var cmd: String = c[1]
+		b.pressed.connect(func() -> void: command.emit(cmd))
+		hb.add_child(b)
+
+	# Tool palette (left)
+	var left := _panel(root, Control.PRESET_LEFT_WIDE)
+	left.offset_top = 38
+	left.offset_right = 176
+	var scroll := ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	left.add_child(scroll)
+	tool_list = VBoxContainer.new()
+	tool_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(tool_list)
+
+	# Settlement info (right)
+	var right := _panel(root, Control.PRESET_RIGHT_WIDE)
+	right.offset_top = 38
+	right.offset_left = -340
+	right.offset_bottom = -170
+	var rv := VBoxContainer.new()
+	right.add_child(rv)
+	hover = Label.new()
+	hover.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	hover.custom_minimum_size = Vector2(320, 0)
+	hover.add_theme_color_override("font_color", Color(0.85, 0.9, 1.0))
+	rv.add_child(hover)
+	rv.add_child(HSeparator.new())
+	info = RichTextLabel.new()
+	info.bbcode_enabled = true
+	info.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	info.custom_minimum_size = Vector2(320, 200)
+	rv.add_child(info)
+	var actions := HFlowContainer.new()
+	actions.name = "Actions"
+	rv.add_child(actions)
+
+	# Event log (bottom right)
+	var lp := _panel(root, Control.PRESET_BOTTOM_RIGHT)
+	lp.offset_left = -340
+	lp.offset_top = -166
+	log_box = RichTextLabel.new()
+	log_box.bbcode_enabled = true
+	log_box.scroll_following = true
+	log_box.custom_minimum_size = Vector2(330, 156)
+	lp.add_child(log_box)
+
+	# Demand bars (bottom left, next to the palette)
+	demand_bars = Control.new()
+	demand_bars.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	demand_bars.position = Vector2(184, -110)
+	demand_bars.custom_minimum_size = Vector2(120, 100)
+	demand_bars.size = Vector2(120, 100)
+	demand_bars.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	demand_bars.draw.connect(_draw_demand)
+	root.add_child(demand_bars)
+	demand_bars.anchor_top = 1.0
+	demand_bars.anchor_bottom = 1.0
+	demand_bars.offset_top = -110
+	demand_bars.offset_bottom = -10
+
+	# Extra panel (centre), toggled by later systems
+	extra_panel = _panel(root, Control.PRESET_CENTER)
+	extra_panel.custom_minimum_size = Vector2(560, 420)
+	extra_panel.offset_left = -280
+	extra_panel.offset_top = -210
+	extra_panel.offset_right = 280
+	extra_panel.offset_bottom = 210
+	extra_text = RichTextLabel.new()
+	extra_text.bbcode_enabled = true
+	extra_text.meta_clicked.connect(func(meta: Variant) -> void: command.emit(str(meta)))
+	extra_panel.add_child(extra_text)
+	extra_panel.visible = false
+
+	toast = Label.new()
+	toast.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	toast.offset_top = 44
+	toast.offset_left = -300
+	toast.offset_right = 300
+	toast.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	toast.add_theme_color_override("font_outline_color", Color.BLACK)
+	toast.add_theme_constant_override("outline_size", 5)
+	toast.add_theme_font_size_override("font_size", 16)
+	root.add_child(toast)
+
+
+func _panel(root: Control, preset: int) -> PanelContainer:
+	var p := PanelContainer.new()
+	p.set_anchors_preset(preset)
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.07, 0.08, 0.1, 0.86)
+	sb.content_margin_left = 6
+	sb.content_margin_right = 6
+	sb.content_margin_top = 4
+	sb.content_margin_bottom = 4
+	p.add_theme_stylebox_override("panel", sb)
+	root.add_child(p)
+	return p
+
+
+## Rebuilds the tool palette. tools: [{key, label, kind, arg, group}].
+func set_tools(tools: Array) -> void:
+	for c in tool_list.get_children():
+		c.queue_free()
+	tool_buttons.clear()
+	var group := ""
+	var grid: GridContainer
+	for t in tools:
+		if t.group != group:
+			group = t.group
+			var l := Label.new()
+			l.text = group
+			l.add_theme_color_override("font_color", Color(0.75, 0.7, 0.5))
+			tool_list.add_child(l)
+			grid = GridContainer.new()
+			grid.columns = 2
+			tool_list.add_child(grid)
+		var b := Button.new()
+		b.text = t.label
+		b.toggle_mode = true
+		b.custom_minimum_size = Vector2(80, 0)
+		b.clip_text = true
+		var tool: Dictionary = t
+		b.pressed.connect(func() -> void: tool_selected.emit(tool))
+		grid.add_child(b)
+		tool_buttons[t.key] = [b, t]
+
+
+func set_tool(key: String) -> void:
+	current_tool = key
+	for k in tool_buttons:
+		tool_buttons[k][0].button_pressed = k == key
+
+
+func set_speed(k: int) -> void:
+	for i in speed_buttons.size():
+		speed_buttons[i].button_pressed = i == k
+
+
+func show_toast(text: String, seconds := 2.5) -> void:
+	toast.text = text
+	_toast_left = seconds
+
+
+func _process(delta: float) -> void:
+	if _toast_left > 0.0:
+		_toast_left -= delta
+		if _toast_left <= 0.0:
+			toast.text = ""
+
+
+## Tooltips and enabled state of tool buttons (called once per tick).
+func refresh_tools(tooltips: Dictionary) -> void:
+	for k in tooltips:
+		if tool_buttons.has(k):
+			var b: Button = tool_buttons[k][0]
+			b.tooltip_text = tooltips[k][0]
+			b.modulate = Color.WHITE if tooltips[k][1] else Color(1, 1, 1, 0.45)
+
+
+func refresh() -> void:
+	if game == null:
+		return
+	var p := game.player()
+	var pop := 0.0
+	var food := 0.0
+	var tax := 0.0
+	for s in game.settlements_of(0):
+		pop += s.pop
+		food += s.get_stock("food")
+		tax += s.tax_last
+	var net := tax - game.building_upkeep(0)
+	top.text = "%s, Year %d  |  %s  |  Treasury %d (%+.1f/mo)  |  Population %d  |  Food %d%s" % [
+		Defs.MONTH_NAMES[game.month()], game.year() + 1, Defs.AGE_NAMES[p.age], int(p.treasury), net,
+		int(pop), int(food), "  |  DROUGHT" if game.drought else ""]
+	if selected == null or selected.abandoned:
+		selected = game.settlements[p.capital] if p.capital >= 0 else null
+	if selected != null:
+		info.text = settlement_text(selected)
+	demand_bars.queue_redraw()
+	for i in range(_last_event, game.events.size()):
+		var e: Dictionary = game.events[i]
+		var col: String = {"warn": "#ffb060", "good": "#90e090", "bad": "#ff7070"}.get(e.kind, "#d0d0d0")
+		log_box.append_text("[color=%s]%s %d: %s[/color]\n" % [col, Defs.MONTH_NAMES[e.tick % 12], e.tick / 12 + 1, e.text])
+	_last_event = game.events.size()
+
+
+func reset_log() -> void:
+	log_box.clear()
+	_last_event = 0
+
+
+func settlement_text(s: Settlement) -> String:
+	var p := game.polities[s.polity]
+	var t := "[b][color=#%s]%s[/color][/b] — %s, %s\n" % [p.color.to_html(false), s.name, Defs.TIER_NAMES[s.tier], p.name]
+	t += "Population %d / housing %d  (levels: %d · %d · %d)\n" % [s.pop, s.housing_total(), s.housing[0], s.housing[1], s.housing[2]]
+	var e := s.employed
+	t += "Workers %d: fields %d, herds %d, camps %d, crafts %d, market %d, [color=#ffb060]idle %d[/color]\n" % [
+		s.workers(), e.get("farm", 0), e.get("pasture", 0), e.get("extract", 0), e.get("workshop", 0), e.get("market", 0), e.get("idle", 0)]
+	t += "Food %d (keep %d) · fields growing %d · harvest in %d mo\n" % [s.get_stock("food"), Logistics.target(game, s, "food"),
+		s.crop, Logistics.months_to_harvest(game.month())]
+	if s.food_shortfall > 0.0:
+		t += "[color=#ff7070]Hunger: %d%% unfed[/color]\n" % int(s.food_shortfall * 100)
+	var goods: Array[String] = []
+	for g in Defs.GOODS:
+		if g != "food" and s.get_stock(g) >= 1.0:
+			goods.append("%s %d" % [g, s.get_stock(g)])
+	t += "Stores: %s\n" % (", ".join(goods) if not goods.is_empty() else "—")
+	t += "Needs met: level 2 %d%%, level 3 %d%%\n" % [s.needs_met[1] * 100, s.needs_met[2] * 100]
+	t += "\n[b]Attractiveness %.2f[/b]: " % s.attractiveness
+	var at := Economy.attractiveness_terms(s)
+	var parts: Array[String] = []
+	for k in at:
+		parts.append("%s %.2f" % [k, at[k]])
+	t += ", ".join(parts) + "\n"
+	t += "[b]Control %d[/b]: " % s.control
+	parts.clear()
+	for k in s.control_terms:
+		parts.append("%s %+d" % [k, s.control_terms[k]])
+	t += ", ".join(parts) + "\n"
+	t += "Taxes %+.1f/mo (yield %d%%)\n" % [s.tax_last, (Defs.TAX_FLOOR + (1.0 - Defs.TAX_FLOOR) * s.control / 100.0) * 100]
+	t += "Admin: %d / %d settlements\n" % [Governance.admin_used(game, p), Governance.admin_capacity(game, p)]
+	return t
+
+
+func _draw_demand() -> void:
+	if selected == null:
+		return
+	var names := ["H", "F", "W", "M"]
+	var keys := ["housing", "farm", "workshop", "market"]
+	var cols := [Color(0.3, 0.8, 0.3), Color(0.9, 0.8, 0.2), Color(0.9, 0.5, 0.2), Color(0.3, 0.5, 0.95)]
+	var mid := 45.0
+	demand_bars.draw_rect(Rect2(0, 0, 120, 100), Color(0.07, 0.08, 0.1, 0.8))
+	demand_bars.draw_line(Vector2(4, mid), Vector2(116, mid), Color(1, 1, 1, 0.4))
+	for k in 4:
+		var v: float = selected.demand.get(keys[k], 0.0)
+		var x := 10.0 + k * 27.0
+		var h := v * 38.0
+		demand_bars.draw_rect(Rect2(x, mid - maxf(h, 0.0), 18, absf(h)), cols[k])
+		demand_bars.draw_string(ThemeDB.fallback_font, Vector2(x + 4, 96), names[k], HORIZONTAL_ALIGNMENT_LEFT, -1, 13)
+
+
+func actions_box() -> HFlowContainer:
+	return info.get_parent().get_node("Actions")
+
+
+func show_extra(bbcode: String) -> void:
+	extra_text.text = bbcode
+	extra_panel.visible = true
+
+
+func hide_extra() -> void:
+	extra_panel.visible = false

@@ -24,6 +24,7 @@ func _initialize() -> void:
 	c.housing = [800.0, 0.0, 0.0]
 	c.farm_jobs = 300.0
 	var o := g.add_settlement(0, c.center + Vector2i(40, 0), Defs.Tier.OUTPOST, "Camp")
+	o.tile_sim = false
 	o.housing = [150.0, 0.0, 0.0]
 	o.pop = 150.0
 	o.extract_jobs = {"wood": 40.0}

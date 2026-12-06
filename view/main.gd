@@ -1,12 +1,22 @@
 extends Node2D
-## Entry point: generates a valley and shows it.
-## User args (after `--`): --seed=N --size=256|384|512 --zoom=Z --at=X,Y --shot=path.png --bench
+## Entry point and controller: owns the Game, runs the clock, turns mouse/keys into commands.
+## User args (after `--`): --seed=N --size=256|384|512 --zoom=Z --at=X,Y --demo --ticks=N
+##   --shot=path.png (screenshot and quit) --bench (scroll benchmark and quit)
 
-var world: World
+const TICK_SECONDS := [0.0, 3.0, 1.5, 0.75]
+const SAVE_PATH := "user://save1.dat"
+
+var game: Game
 var args := {}
 var map_view: MapView
 var cam: MapCamera
-var hud: Label
+var ui: GameUI
+var tool := {"key": "select", "kind": "select", "arg": ""}
+var speed := 1
+var acc := 0.0
+var dragging := false
+var drag_start := Vector2i.ZERO
+var overlay_index := 0
 
 
 func _ready() -> void:
@@ -17,55 +27,313 @@ func _ready() -> void:
 	add_child(map_view)
 	cam = MapCamera.new()
 	add_child(cam)
-	cam.zoom_changed.connect(_on_zoom_changed)
-	var layer := CanvasLayer.new()
-	add_child(layer)
-	hud = Label.new()
-	hud.position = Vector2(10, 8)
-	hud.add_theme_color_override("font_outline_color", Color.BLACK)
-	hud.add_theme_constant_override("outline_size", 5)
-	layer.add_child(hud)
+	cam.zoom_changed.connect(func(z: float) -> void: map_view.set_zoom(z))
+	ui = GameUI.new()
+	add_child(ui)
+	ui.tool_selected.connect(_select_tool)
+	ui.speed_selected.connect(_set_speed)
+	ui.command.connect(_command)
+	ui.set_tools(_tools())
 
-	_generate(int(args.get("seed", randi() % 1000000)), int(args.get("size", 384)))
+	var g := Game.new(WorldGen.generate(int(args.get("size", 384)), int(args.get("seed", randi() % 1000000))), randi())
+	g.start_new()
+	if args.has("demo"):
+		_demo_town(g)
+	for i in int(args.get("ticks", 0)):
+		g.step()
+	_set_game(g)
 	if args.has("at"):
 		var xy: PackedStringArray = args.at.split(",")
 		cam.position = map_view.ground.map_to_local(Vector2i(int(xy[0]), int(xy[1])))
+	_set_speed(0 if args.has("shot") else 1)
 	if args.has("bench"):
 		_run_bench()
 	elif args.has("shot"):
 		_take_shot(args.shot)
 
 
-func _generate(map_seed: int, size: int) -> void:
-	var t0 := Time.get_ticks_msec()
-	world = WorldGen.generate(size, map_seed)
-	var t1 := Time.get_ticks_msec()
-	map_view.build(world)
-	print("map %dx%d seed %d: generate %d ms, build view %d ms" % [size, size, map_seed, t1 - t0, Time.get_ticks_msec() - t1])
+func _set_game(g: Game) -> void:
+	game = g
+	map_view.build(g)
 	cam.bounds = map_view.bounds()
-	cam.position = map_view.ground.map_to_local(world.start_site)
-	cam.set_zoom_level(float(args.get("zoom", 0.5)))
+	cam.position = map_view.ground.map_to_local(g.settlements[g.player().capital].center)
+	cam.set_zoom_level(float(args.get("zoom", 0.75)))
+	ui.game = g
+	ui.selected = null
+	ui.reset_log()
+	_after_change()
 
 
-func _on_zoom_changed(z: float) -> void:
-	map_view.set_zoom(z)
+func _tools() -> Array:
+	var t := [
+		{"key": "select", "label": "Select", "kind": "select", "arg": "", "group": "Tools"},
+		{"key": "bulldoze", "label": "Bulldoze", "kind": "bulldoze", "arg": "", "group": "Tools"},
+	]
+	for tier in [1, 2, 3]:
+		t.append({"key": "road%d" % tier, "label": Defs.ROAD_NAMES[tier], "kind": "road", "arg": tier, "group": "Roads"})
+	for z in [1, 2, 3, 4]:
+		t.append({"key": "zone%d" % z, "label": Defs.ZONE_NAMES[z], "kind": "zone", "arg": z, "group": "Zones"})
+	for type in Defs.BUILDINGS:
+		if not Defs.BUILDINGS[type].get("center", false):
+			t.append({"key": type, "label": Defs.BUILDINGS[type].name, "kind": "build", "arg": type,
+				"group": Defs.BUILDINGS[type].get("group", "Buildings")})
+	return t
+
+
+func _tooltips() -> Dictionary:
+	var out := {}
+	var p := game.player()
+	for tier in [1, 2, 3]:
+		var why := game.road_problem(tier)
+		out["road%d" % tier] = ["%s: %s per tile, %d tiles/day, carries %d/month%s" % [Defs.ROAD_NAMES[tier], _cost_text(Defs.ROAD_COST[tier]),
+			Defs.ROAD_TILES_PER_DAY[tier], Defs.ROUTE_CAPACITY[tier], ("\n" + why) if why != "" else ""], why == ""]
+	for z in [1, 2, 3, 4]:
+		var req: String = Defs.ZONE_REQUIRES.get(z, "")
+		out["zone%d" % z] = ["Zone %s (drag a rectangle)%s" % [Defs.ZONE_NAMES[z], ("\nNeeds " + req.capitalize()) if not p.knows(req) else ""], p.knows(req)]
+	for type in Defs.BUILDINGS:
+		var d: Dictionary = Defs.BUILDINGS[type]
+		if d.get("center", false):
+			continue
+		var req: String = d.get("requires", "")
+		var text := "%s — %s, upkeep %.1f/mo" % [d.name, _cost_text(d.cost), d.get("upkeep", 0.0)]
+		if d.has("desc"):
+			text += "\n" + d.desc
+		if not p.knows(req):
+			text += "\nNeeds " + req.capitalize()
+		out[type] = [text, p.knows(req) and game.can_pay(0, d.cost)]
+	return out
+
+
+func _cost_text(cost: Dictionary) -> String:
+	var parts: Array[String] = []
+	for k in cost:
+		parts.append("%d %s" % [cost[k], k])
+	return ", ".join(parts) if not parts.is_empty() else "free"
+
+
+func _select_tool(t: Dictionary) -> void:
+	tool = t
+	ui.set_tool(t.key)
+	dragging = false
+	map_view.preview.clear()
+
+
+func _set_speed(k: int) -> void:
+	speed = k
+	ui.set_speed(k)
+
+
+func _command(name: String) -> void:
+	match name:
+		"save":
+			ui.show_toast("Saved." if Save.save_file(game, SAVE_PATH) else "Save failed!")
+		"load":
+			var g := Save.load_file(SAVE_PATH)
+			if g == null:
+				ui.show_toast("No save found.")
+			else:
+				_set_game(g)
+				ui.show_toast("Loaded.")
+		"new":
+			var g := Game.new(WorldGen.generate(int(args.get("size", 384)), randi() % 1000000), randi())
+			g.start_new()
+			_set_game(g)
+		"overlay":
+			overlay_index = (overlay_index + 1) % MapView.OVERLAYS.size()
+			map_view.set_overlay(MapView.OVERLAYS[overlay_index])
+			ui.show_toast("Overlay: " + (MapView.OVERLAYS[overlay_index] if overlay_index > 0 else "off"))
+		_:
+			pass
+
+
+func _process(delta: float) -> void:
+	if speed > 0:
+		acc += delta
+		if acc >= TICK_SECONDS[speed]:
+			acc = 0.0
+			game.step()
+			_after_change()
+	_update_hover()
+
+
+func _after_change() -> void:
+	map_view.refresh()
+	ui.refresh()
+	ui.refresh_tools(_tooltips())
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_R:
-		_generate(randi() % 1000000, world.width)
+	if event is InputEventKey and event.pressed and not event.echo:
+		match event.physical_keycode:
+			KEY_SPACE: _set_speed(0 if speed > 0 else 1)
+			KEY_1: _set_speed(1)
+			KEY_2: _set_speed(2)
+			KEY_3: _set_speed(3)
+			KEY_F5: _command("save")
+			KEY_F9: _command("load")
+			KEY_O: _command("overlay")
+			KEY_ESCAPE:
+				_select_tool({"key": "select", "kind": "select", "arg": ""})
+				ui.hide_extra()
+	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+		var cell := map_view.cell_at_mouse()
+		if event.pressed:
+			match tool.kind:
+				"select":
+					var s := game.settlement_at(cell)
+					if s != null:
+						ui.selected = s
+						ui.refresh()
+
+				"build", "found":
+					_apply([cell])
+				_:
+					dragging = true
+					drag_start = cell
+		elif dragging:
+			dragging = false
+			_apply(_tool_cells(drag_start, cell))
+			map_view.preview.clear()
 
 
-func _process(_delta: float) -> void:
+func _tool_cells(a: Vector2i, b: Vector2i) -> Array[Vector2i]:
+	var out: Array[Vector2i] = []
+	if tool.kind == "road" or tool.kind == "wall":
+		# SimCity-style L: along x first, then along y.
+		var c := a
+		out.append(c)
+		while c != b:
+			if c.x != b.x:
+				c.x += signi(b.x - c.x)
+			else:
+				c.y += signi(b.y - c.y)
+			out.append(c)
+	else:
+		for y in range(mini(a.y, b.y), maxi(a.y, b.y) + 1):
+			for x in range(mini(a.x, b.x), maxi(a.x, b.x) + 1):
+				out.append(Vector2i(x, y))
+	return out
+
+
+func _apply(cells: Array[Vector2i]) -> void:
+	var msg := ""
+	match tool.kind:
+		"road":
+			var why := game.road_problem(tool.arg)
+			var n := game.road_cells(cells, tool.arg)
+			msg = why if why != "" else ("Built %d tiles." % n if n > 0 else "Nothing built (can't afford or blocked).")
+		"zone":
+			var n := game.zone_cells(cells, tool.arg)
+			msg = "Zoned %d tiles." % n if n > 0 else "Can't zone there: " + game.zone_problem(cells[0], tool.arg)
+		"bulldoze":
+			msg = "Cleared %d." % game.bulldoze(cells)
+		"build":
+			var why := game.place_problem(tool.arg, cells[0])
+			if why == "":
+				game.place(tool.arg, cells[0])
+				msg = "Built %s." % Defs.BUILDINGS[tool.arg].name
+			else:
+				msg = why
+		_:
+			pass
+	if msg != "":
+		ui.show_toast(msg)
+	_after_change()
+
+
+func _update_hover() -> void:
+	if game == null:
+		return
 	var cell := map_view.cell_at_mouse()
-	var info := "-"
-	if world.in_bounds(cell.x, cell.y):
-		var i := world.idx(cell.x, cell.y)
-		info = World.Terrain.keys()[world.terrain[i]].capitalize()
-		if world.deposit[i] != World.Deposit.NONE:
-			info += " + " + World.Deposit.keys()[world.deposit[i]].capitalize()
-	hud.text = "Seed %d  |  %dx%d  |  zoom %.2f  |  %d fps\nTile (%d, %d): %s\nWASD / arrows / right-drag: pan   wheel: zoom   R: new map\nGold: start   Red: rival towns   Cyan: off-map links" % [
-		world.map_seed, world.width, world.height, cam.zoom.x, Engine.get_frames_per_second(), cell.x, cell.y, info]
+	if not game.world.inb(cell):
+		ui.hover.text = ""
+		map_view.preview.clear()
+		return
+	var w := game.world
+	var i := w.idx(cell.x, cell.y)
+	var text := "(%d, %d) %s" % [cell.x, cell.y, World.Terrain.keys()[w.terrain[i]].capitalize()]
+	if w.deposit[i] != World.Deposit.NONE:
+		text += " + " + World.Deposit.keys()[w.deposit[i]].capitalize()
+	if w.road[i] > 0:
+		text += " · " + Defs.ROAD_NAMES[w.road[i]]
+	if w.zone[i] > 0:
+		text += " · %s level %d" % [Defs.ZONE_NAMES[w.zone[i]], w.level[i]]
+		if w.zone[i] == World.Zone.WORKSHOP and w.recipe[i] > 0:
+			text += " (%s)" % Defs.RECIPES.keys()[w.recipe[i] - 1]
+		var why := Tiles.why_not(game, i)
+		if why != "":
+			text += "\n  " + why
+	if w.building[i] >= 0:
+		text += " · " + Defs.BUILDINGS[game.buildings[w.building[i]].type].name
+	if w.inside[i] == 1:
+		text += " · inside walls"
+	var s := game.settlement_at(cell)
+	if s != null:
+		text += "\n%s (%s)" % [s.name, game.polities[s.polity].name]
+	ui.hover.text = text
+	_update_preview(cell)
+
+
+func _update_preview(cell: Vector2i) -> void:
+	if tool.kind == "select":
+		map_view.preview.clear()
+		return
+	var cells: Array[Vector2i] = _tool_cells(drag_start if dragging else cell, cell)
+	var ok: Array[bool] = []
+	match tool.kind:
+		"road":
+			for c in cells:
+				ok.append(game.road_problem(tool.arg) == "" and not game.road_cost(c, tool.arg).is_empty())
+		"zone":
+			for c in cells:
+				ok.append(game.zone_problem(c, tool.arg) == "")
+		"bulldoze":
+			for c in cells:
+				ok.append(true)
+		"build":
+			var d: Dictionary = Defs.BUILDINGS[tool.arg]
+			cells.clear()
+			for dy in d.size:
+				for dx in d.size:
+					cells.append(cell + Vector2i(dx, dy))
+			var good := game.place_problem(tool.arg, cell) == ""
+			for c in cells:
+				ok.append(good)
+			map_view.preview.show_cells(cells, ok, cell + Vector2i.ONE * (d.size / 2), d.get("radius", 0))
+			return
+		_:
+			for c in cells:
+				ok.append(true)
+	map_view.preview.show_cells(cells, ok)
+
+
+## Builds a small town for screenshots and manual testing (--demo).
+func _demo_town(g: Game) -> void:
+	var c := g.world.start_site
+	var road: Array[Vector2i] = []
+	for dx in range(-10, 11):
+		road.append(c + Vector2i(dx, 3))
+	for dy in range(-6, 3):
+		road.append(c + Vector2i(3, dy))
+	g.road_cells(road, 1)
+	var houses: Array[Vector2i] = []
+	var farms: Array[Vector2i] = []
+	var shops: Array[Vector2i] = []
+	for dx in range(-10, 11):
+		for dy in [4, 5]:
+			houses.append(c + Vector2i(dx, dy))
+		for dy in [1, 2]:
+			(farms if absi(dx) > 4 else houses).append(c + Vector2i(dx, dy))
+	for dy in range(-6, 1):
+		farms.append(c + Vector2i(4, dy))
+		farms.append(c + Vector2i(5, dy))
+		shops.append(c + Vector2i(2, dy))
+	g.place("well", c + Vector2i(-1, 6))
+	g.place("shrine", c + Vector2i(1, 6))
+	g.place("storehouse", c + Vector2i(-3, 6))
+	g.zone_cells(houses, World.Zone.HOUSING)
+	g.zone_cells(farms, World.Zone.FARM)
+	g.zone_cells(shops, World.Zone.WORKSHOP)
 
 
 func _take_shot(path: String) -> void:
@@ -93,5 +361,5 @@ func _run_bench() -> void:
 			t += dt
 			frames += 1
 			worst = maxf(worst, dt)
-		print("bench %dx%d zoom %.2f: avg %.0f fps, worst frame %.1f ms" % [world.width, world.height, z, frames / t, worst * 1000.0])
+		print("bench %dx%d zoom %.2f: avg %.0f fps, worst frame %.1f ms" % [game.world.width, game.world.height, z, frames / t, worst * 1000.0])
 	get_tree().quit()
