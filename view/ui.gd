@@ -297,7 +297,7 @@ func settlement_text(s: Settlement) -> String:
 " % [s.traded, s.trade_income, s.purse, ", ".join(pr)]
 	if s.polity == 0:
 		t += "
-[url=reserve:%d:-1][−][/url] Food reserve %d mo [url=reserve:%d:1][+][/url]   " % [s.id, s.reserve_months, s.id]
+[url=reserve:%d:-1][-][/url] Food reserve %d mo [url=reserve:%d:1][+][/url]   " % [s.id, s.reserve_months, s.id]
 		t += "[url=priority:%d]Priority: %s[/url]
 " % [s.id, "HIGH" if s.priority else "normal"]
 		if s.tier < Defs.Tier.CITY:
@@ -370,7 +370,7 @@ func progress_text() -> String:
 			if d.age != age:
 				continue
 			if p.knows(id):
-				t += "[color=#90e090]✓ %s[/color] — %s
+				t += "[color=#90e090]+ %s[/color] — %s
 " % [d.name, d.desc]
 			elif Progress.available(p, id):
 				var pts: float = p.progress.get(id, 0.0)
@@ -437,5 +437,5 @@ func diplomacy_text() -> String:
 			if p.at_war.has(0):
 				t += "  [url=attack:%d]attack[/url]" % s.id
 			t += "\n"
-	t += "\n[color=#a0a0a0]Take towns by trade (influence %d+ → they petition; build a Trading Post there), by culture (shrines and landmarks nearby, %d%% culture → they defect) or by war (levies march, storm or besiege).[/color]\n" % [Defs.PETITION_INFLUENCE, Defs.DEFECT_SHARE * 100]
+	t += "\n[color=#a0a0a0]Take towns by trade (influence %d+ -> they petition; build a Trading Post there), by culture (shrines and landmarks nearby, %d%% culture -> they defect) or by war (levies march, storm or besiege).[/color]\n" % [Defs.PETITION_INFLUENCE, Defs.DEFECT_SHARE * 100]
 	return t
