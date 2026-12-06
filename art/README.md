@@ -26,7 +26,8 @@ blender -b --python-exit-code 1 -P tools/blender/render_sprite.py -- art/models/
 - Nothing is drawn outside the diamond below its widest row, so tiles in front are never covered.
 - Every pixel is a colour from `palette.gpl` (32 colours, `palette.png` shows them); 1 px `outline` colour on the
   silhouette edge. Light comes from the screen's top-left: tops lightest, left walls mid, right walls darkest.
-- Current sizes: hut, house 64x51; shrine 64x44; granary 128x97; hall 128x93.
+- Current sizes: hut, house 64x51; shrine 64x44; herbalist 64x46; levee 64x37; watermill 64x52; windmill 64x69;
+  granary 128x97; hall, monastery 128x93; university 128x97; forum 192x120; castle 192x132; cathedral 192x159.
 - Godot import: Nearest filter, no mipmaps.
 
 ## How a sprite is made (`tools/blender/render_sprite.py`)

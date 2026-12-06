@@ -6,7 +6,7 @@ map of a river valley. Built with Godot 4.7 (GDScript).
 Status: **M7**: a zoned capital, outposts and camps, five ages (Neolithic → High Medieval) with their
 landmarks, markets and off-map trade, three rival towns, diplomacy and war, estates, laws, government forms,
 fiefs and secession, a living valley (floods, levees, sickness, plague, culture drift), and now religion
-(the Creed), traditions and four scenarios. New buildings still use placeholder blocks.
+(the Creed), traditions and four scenarios.
 See [docs/DESIGN.md](docs/DESIGN.md) for the design.
 
 **Play in the browser:** https://arqcenick.github.io/CivCity/ (if you see an old build, hard-refresh with Ctrl+Shift+R)

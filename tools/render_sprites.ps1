@@ -4,7 +4,8 @@
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 
-$buildings = [ordered]@{ hut = 1; house = 1; shrine = 1; granary = 2; hall = 2 }
+$buildings = [ordered]@{ hut = 1; house = 1; shrine = 1; granary = 2; hall = 2
+    herbalist = 1; levee = 1; watermill = 1; windmill = 1; monastery = 2; university = 2; forum = 3; castle = 3; cathedral = 3 }
 
 function Find-Blender {
     if ($env:BLENDER) {
