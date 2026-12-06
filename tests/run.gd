@@ -8,7 +8,13 @@ func _initialize() -> void:
 	for f in DirAccess.get_files_at("res://tests"):
 		if not (f.begins_with("test_") and f.ends_with(".gd")) or f == "test_case.gd":
 			continue
-		var suite = load("res://tests/" + f).new()
+		var script = load("res://tests/" + f)
+		if script == null or not script.can_instantiate():
+			total += 1
+			failed += 1
+			print("  FAIL %s does not compile" % f)
+			continue
+		var suite = script.new()
 		for m in suite.get_method_list():
 			var name: String = m.name
 			if not name.begins_with("test_"):
