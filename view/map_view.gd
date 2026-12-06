@@ -23,6 +23,7 @@ var overlay_img: Image
 var overlay_mode := ""
 var preview: MapPreview
 var markers: SiteMarkers
+var carts: Carts
 var lot_sprites := {}       # tile index -> Sprite2D
 var building_sprites := {}  # building id -> Sprite2D
 var strategic := false
@@ -57,6 +58,9 @@ func build(g: Game) -> void:
 	preview = MapPreview.new()
 	preview.layer = ground
 	add_child(preview)
+	carts = Carts.new()
+	carts.layer = ground
+	add_child(carts)
 	markers = SiteMarkers.new()
 	markers.game = g
 	markers.layer = ground
@@ -101,6 +105,7 @@ func refresh() -> void:
 	_sync_buildings()
 	if overlay_mode != "":
 		_draw_overlay()
+	carts.set_flows(game)
 	markers.queue_redraw()
 
 
@@ -136,6 +141,8 @@ func _paint(i: int) -> void:
 	else:
 		lots.erase_cell(c)
 	var id := Sprites.lot_sprite(world, i) if world.burning[i] == 0 else ""
+	if world.wall[i] > 0:
+		id = ["", "wall", "wall2"][world.wall[i]]
 	var spr: Sprite2D = lot_sprites.get(i)
 	if id == "":
 		if spr != null:
@@ -206,7 +213,7 @@ func _draw_overlay() -> void:
 
 func set_zoom(z: float) -> void:
 	strategic = z < STRATEGIC_ZOOM
-	for n in [ground, deposits, lots, roads, things]:
+	for n in [ground, deposits, lots, roads, things, carts]:
 		n.visible = not strategic
 	overview.visible = strategic
 	markers.zoom = z

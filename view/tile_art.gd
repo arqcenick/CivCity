@@ -73,6 +73,8 @@ static func overview_image(w: World) -> Image:
 
 ## One pixel of the strategic map: what the player built wins over terrain.
 static func overview_color(w: World, i: int) -> Color:
+	if w.wall[i] > 0:
+		return Color(0.3, 0.22, 0.15)
 	if w.building[i] >= 0:
 		return Color(0.85, 0.82, 0.75)
 	if w.road[i] > 0:

@@ -69,13 +69,16 @@ func _tools() -> Array:
 		{"key": "select", "label": "Select", "kind": "select", "arg": "", "group": "Tools"},
 		{"key": "bulldoze", "label": "Bulldoze", "kind": "bulldoze", "arg": "", "group": "Tools"},
 	]
+	t.append({"key": "found", "label": "Outpost", "kind": "found", "arg": "", "group": "Tools"})
 	for tier in [1, 2, 3]:
-		t.append({"key": "road%d" % tier, "label": Defs.ROAD_NAMES[tier], "kind": "road", "arg": tier, "group": "Roads"})
+		t.append({"key": "road%d" % tier, "label": Defs.ROAD_NAMES[tier], "kind": "road", "arg": tier, "group": "Roads & walls"})
+	for tier in [1, 2]:
+		t.append({"key": "wall%d" % tier, "label": Defs.WALL_NAMES[tier], "kind": "wall", "arg": tier, "group": "Roads & walls"})
 	for z in [1, 2, 3, 4]:
 		t.append({"key": "zone%d" % z, "label": Defs.ZONE_NAMES[z], "kind": "zone", "arg": z, "group": "Zones"})
 	for type in Defs.BUILDINGS:
 		if not Defs.BUILDINGS[type].get("center", false):
-			t.append({"key": type, "label": Defs.BUILDINGS[type].name, "kind": "build", "arg": type,
+			t.append({"key": type, "label": Defs.BUILDINGS[type].get("short", Defs.BUILDINGS[type].name), "kind": "build", "arg": type,
 				"group": Defs.BUILDINGS[type].get("group", "Buildings")})
 	return t
 
@@ -87,6 +90,16 @@ func _tooltips() -> Dictionary:
 		var why := game.road_problem(tier)
 		out["road%d" % tier] = ["%s: %s per tile, %d tiles/day, carries %d/month%s" % [Defs.ROAD_NAMES[tier], _cost_text(Defs.ROAD_COST[tier]),
 			Defs.ROAD_TILES_PER_DAY[tier], Defs.ROUTE_CAPACITY[tier], ("\n" + why) if why != "" else ""], why == ""]
+	var fp := "Found an outpost (click a spot): %d settlers leave a settlement of %d+ within %d tiles; costs %s.
+At least %d tiles from other settlements. Admin %d/%d." % [
+		Defs.FOUND_SETTLERS, Defs.FOUND_MIN_SOURCE_POP, Defs.FOUND_MAX_DISTANCE, _cost_text(Defs.FOUND_COST), Defs.MIN_SETTLEMENT_SPACING,
+		Governance.admin_used(game, p), Governance.admin_capacity(game, p)]
+	out["found"] = [fp, Governance.admin_used(game, p) < Governance.admin_capacity(game, p)]
+	for tier in [1, 2]:
+		var why := game.wall_problem(tier)
+		out["wall%d" % tier] = ["%s (drag a line): %s per tile. Housing inside a closed ring is protected from raids.%s" % [
+			Defs.WALL_NAMES[tier], _cost_text(Defs.WALL_COST[tier]), ("
+" + why) if why != "" else ""], why == ""]
 	for z in [1, 2, 3, 4]:
 		var req: String = Defs.ZONE_REQUIRES.get(z, "")
 		out["zone%d" % z] = ["Zone %s (drag a rectangle)%s" % [Defs.ZONE_NAMES[z], ("\nNeeds " + req.capitalize()) if not p.knows(req) else ""], p.knows(req)]
@@ -143,7 +156,28 @@ func _command(name: String) -> void:
 			map_view.set_overlay(MapView.OVERLAYS[overlay_index])
 			ui.show_toast("Overlay: " + (MapView.OVERLAYS[overlay_index] if overlay_index > 0 else "off"))
 		_:
-			pass
+			_settlement_command(name)
+
+
+## Links in the settlement panel: "promote:<id>", "reserve:<id>:<delta>", "priority:<id>".
+func _settlement_command(name: String) -> void:
+	var parts := name.split(":")
+	if parts.size() < 2 or not parts[1].is_valid_int():
+		return
+	var s := game.settlements[int(parts[1])]
+	if s.polity != 0:
+		return
+	match parts[0]:
+		"promote":
+			if game.promote(s):
+				ui.show_toast("%s is now a %s." % [s.name, Defs.TIER_NAMES[s.tier]])
+			else:
+				ui.show_toast("Can't promote: " + ", ".join(game.promote_missing(s)))
+		"reserve":
+			s.reserve_months = clampi(s.reserve_months + int(parts[2]), 0, 12)
+		"priority":
+			s.priority = not s.priority
+	_after_change()
 
 
 func _process(delta: float) -> void:
@@ -186,7 +220,7 @@ func _unhandled_input(event: InputEvent) -> void:
 						ui.refresh()
 
 				"build", "found":
-					_apply([cell])
+					_apply([cell] as Array[Vector2i])
 				_:
 					dragging = true
 					drag_start = cell
@@ -234,8 +268,18 @@ func _apply(cells: Array[Vector2i]) -> void:
 				msg = "Built %s." % Defs.BUILDINGS[tool.arg].name
 			else:
 				msg = why
-		_:
-			pass
+		"found":
+			var why := game.found_problem(cells[0])
+			if why == "":
+				var st := game.found(cells[0])
+				msg = "Founded %s." % st.name
+				ui.selected = st
+			else:
+				msg = why
+		"wall":
+			var why := game.wall_problem(tool.arg)
+			var n := game.wall_cells(cells, tool.arg)
+			msg = why if why != "" else ("Built %d wall tiles." % n if n > 0 else "Nothing built (can't afford or blocked).")
 	if msg != "":
 		ui.show_toast(msg)
 	_after_change()
@@ -265,6 +309,8 @@ func _update_hover() -> void:
 			text += "\n  " + why
 	if w.building[i] >= 0:
 		text += " · " + Defs.BUILDINGS[game.buildings[w.building[i]].type].name
+	if w.wall[i] > 0:
+		text += " · " + Defs.WALL_NAMES[w.wall[i]]
 	if w.inside[i] == 1:
 		text += " · inside walls"
 	var s := game.settlement_at(cell)
@@ -287,6 +333,9 @@ func _update_preview(cell: Vector2i) -> void:
 		"zone":
 			for c in cells:
 				ok.append(game.zone_problem(c, tool.arg) == "")
+		"wall":
+			for c in cells:
+				ok.append(game.wall_problem(tool.arg) == "" and game.world.inb(c) and game.world.terrain[game.world.idx(c.x, c.y)] < World.Terrain.MOUNTAIN and game.world.terrain[game.world.idx(c.x, c.y)] != World.Terrain.RIVER)
 		"bulldoze":
 			for c in cells:
 				ok.append(true)
@@ -300,6 +349,10 @@ func _update_preview(cell: Vector2i) -> void:
 			for c in cells:
 				ok.append(good)
 			map_view.preview.show_cells(cells, ok, cell + Vector2i.ONE * (d.size / 2), d.get("radius", 0))
+			return
+		"found":
+			var good := game.found_problem(cell) == ""
+			map_view.preview.show_cells([cell] as Array[Vector2i], [good] as Array[bool], cell, Defs.TIER_RADIUS[0])
 			return
 		_:
 			for c in cells:
@@ -334,6 +387,25 @@ func _demo_town(g: Game) -> void:
 	g.zone_cells(houses, World.Zone.HOUSING)
 	g.zone_cells(farms, World.Zone.FARM)
 	g.zone_cells(shops, World.Zone.WORKSHOP)
+	# A palisade around the housing rows, an outpost with a path and a lumber camp.
+	var ring: Array[Vector2i] = []
+	for dx in range(-12, 13):
+		ring.append(c + Vector2i(dx, 7))
+	g.wall_cells(ring, 1)
+	g.settlements[0].pop = 120.0
+	g.player().treasury = 2000.0
+	for r in range(35, 60):
+		for k in 32:
+			var p := c + Vector2i(roundi(cos(TAU * k / 32.0) * r), roundi(sin(TAU * k / 32.0) * r))
+			if g.settlements.size() == 1 and g.found_problem(p) == "":
+				var o := g.found(p)
+				var path: Array[Vector2i] = []
+				for q in g.routes.between(g.settlements[0], o).path:
+					path.append(q)
+				g.road_cells(path, 1)
+				for d in [Vector2i(2, 0), Vector2i(-2, 0), Vector2i(0, 2), Vector2i(0, -2), Vector2i(3, 3), Vector2i(-3, -3)]:
+					for type in ["lumber", "quarry", "fishery", "claypit"]:
+						g.place(type, p + d)
 
 
 func _take_shot(path: String) -> void:

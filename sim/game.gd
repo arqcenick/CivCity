@@ -99,6 +99,7 @@ func step() -> void:
 	Economy.population(self)
 	Governance.update(self)
 	Economy.taxes(self)
+	Raids.step(self)
 	Tiles.step(self)
 	routes.refresh()
 	tick += 1
@@ -315,6 +316,12 @@ func place_problem(type: String, c: Vector2i, pid := 0) -> String:
 			return "must be within 25 tiles of your settlement"
 	elif s == null or s.polity != pid:
 		return "outside your settlements"
+	elif s.tier < d.get("min_tier", 0):
+		return "needs a %s or larger" % Defs.TIER_NAMES[d.min_tier]
+	elif d.get("not_capital", false) and s.id == polities[pid].capital:
+		return "not in the capital"
+	elif d.get("one_per_settlement", false) and Buildings.count_at(self, s.id, type) > 0:
+		return "already has one"
 	var site: String = d.get("site", "")
 	if site != "" and not _site_ok(site, c, size):
 		return {"forest": "needs forest nearby", "stone": "needs stone or hills", "ore": "needs an ore deposit",
@@ -332,7 +339,11 @@ func place(type: String, c: Vector2i, pid := 0) -> int:
 	if d.get("outside", false) and (s == null or s.polity != pid):
 		s = _nearest_own(c, pid, 25)
 	pay(pid, d.cost, s)
-	return _force_building(type, c, s.id, pid)
+	var bid := _force_building(type, c, s.id, pid)
+	if type == "dock":
+		s.has_dock = true
+		routes.cache.clear()  # river links change this settlement's routes
+	return bid
 
 
 func _force_building(type: String, c: Vector2i, sid: int, pid: int) -> int:
@@ -404,6 +415,143 @@ func building_upkeep(pid: int) -> float:
 		if b != null and b.polity == pid:
 			t += Defs.BUILDINGS[b.type].get("upkeep", 0.0)
 	return t
+
+
+# --- Settlements: founding and promotion -------------------------------------------
+
+## "" if the player can found an outpost at c, else the reason.
+func found_problem(c: Vector2i, pid := 0) -> String:
+	if not _buildable(c):
+		return "can't build here"
+	if world.owner[world.idx(c.x, c.y)] >= 0:
+		return "inside another settlement's land"
+	for s in settlements:
+		if not s.abandoned and Vector2(s.center).distance_to(Vector2(c)) < Defs.MIN_SETTLEMENT_SPACING:
+			return "too close to %s (min %d tiles)" % [s.name, Defs.MIN_SETTLEMENT_SPACING]
+	var p := polities[pid]
+	if Governance.admin_used(self, p) + Defs.TIER_ADMIN_COST[0] > Governance.admin_capacity(self, p):
+		return "no admin capacity (%d/%d): learn Writing or build a Governor's House" % [Governance.admin_used(self, p), Governance.admin_capacity(self, p)]
+	if found_source(c, pid) == null:
+		return "needs a settlement of %d+ people within %d tiles" % [Defs.FOUND_MIN_SOURCE_POP, Defs.FOUND_MAX_DISTANCE]
+	if not can_pay(pid, Defs.FOUND_COST):
+		return "can't afford (%s)" % _cost_str(Defs.FOUND_COST)
+	return ""
+
+
+## The settlement that sends the settlers: the nearest one with enough people.
+func found_source(c: Vector2i, pid := 0) -> Settlement:
+	var best: Settlement = null
+	for s in settlements_of(pid):
+		var d := Vector2(s.center).distance_to(Vector2(c))
+		if s.pop >= Defs.FOUND_MIN_SOURCE_POP and d <= Defs.FOUND_MAX_DISTANCE and (best == null or d < Vector2(best.center).distance_to(Vector2(c))):
+			best = s
+	return best
+
+
+func found(c: Vector2i, pid := 0) -> Settlement:
+	if found_problem(c, pid) != "":
+		return null
+	var src := found_source(c, pid)
+	pay(pid, Defs.FOUND_COST, src)
+	var s := add_settlement(pid, c, Defs.Tier.OUTPOST, _new_name())
+	s.tile_sim = src.tile_sim
+	src.pop -= Defs.FOUND_SETTLERS
+	s.pop = Defs.FOUND_SETTLERS
+	s.culture = src.culture.duplicate()
+	s.stock = {"food": Defs.FOUND_COST.food, "tools": Defs.FOUND_COST.tools}
+	_force_building("camp", c, s.id, pid)
+	for i in world.owner.size():
+		if world.owner[i] == s.id:
+			changed[i] = true
+	log_event("%s founded by settlers from %s." % [s.name, src.name], c, "good")
+	return s
+
+
+func _new_name() -> String:
+	var used := {}
+	for s in settlements:
+		used[s.name] = true
+	for n in Defs.SETTLEMENT_NAMES:
+		if not used.has(n):
+			return n
+	return "Settlement %d" % settlements.size()
+
+
+## Unmet promotion requirements for s (empty = can promote).
+func promote_missing(s: Settlement) -> Array[String]:
+	var out: Array[String] = []
+	if s.tier >= Defs.Tier.CITY:
+		out.append("already a city")
+		return out
+	if s.pop < Defs.TIER_MIN_POP[s.tier + 1]:
+		out.append("population %d/%d" % [s.pop, Defs.TIER_MIN_POP[s.tier + 1]])
+	var need: Dictionary = Defs.PROMOTE_NEEDS[s.tier]
+	var p := polities[s.polity]
+	if need.get("road", false) and s.id != p.capital:
+		var r := routes.between(s, settlements[p.capital])
+		if r.tier < 1 and not r.river:
+			out.append("road to %s" % settlements[p.capital].name)
+	for b in need.get("buildings", []):
+		if Buildings.count_at(self, s.id, b) == 0:
+			out.append(Defs.BUILDINGS[b].name)
+	if need.has("walls") and s.walled_share < need.walls:
+		out.append("%d%% of housing inside walls (now %d%%)" % [need.walls * 100, s.walled_share * 100])
+	var extra: int = Defs.TIER_ADMIN_COST[s.tier + 1] - Defs.TIER_ADMIN_COST[s.tier]
+	if s.id != p.capital and extra > 0 and Governance.admin_used(self, p) + extra > Governance.admin_capacity(self, p):
+		out.append("admin capacity")
+	if not can_pay(s.polity, Defs.TIER_UP_COST[s.tier]):
+		out.append(_cost_str(Defs.TIER_UP_COST[s.tier]))
+	return out
+
+
+func promote(s: Settlement) -> bool:
+	if not promote_missing(s).is_empty():
+		return false
+	pay(s.polity, Defs.TIER_UP_COST[s.tier], s)
+	s.tier += 1
+	paint_owner(s)
+	for i in world.owner.size():
+		if world.owner[i] == s.id:
+			changed[i] = true
+	log_event("%s is now a %s." % [s.name, Defs.TIER_NAMES[s.tier]], s.center, "good")
+	return true
+
+
+func _cost_str(cost: Dictionary) -> String:
+	var parts: Array[String] = []
+	for k in cost:
+		parts.append("%d %s" % [cost[k], k])
+	return ", ".join(parts)
+
+
+# --- Walls ----------------------------------------------------------------------
+
+func wall_problem(tier: int) -> String:
+	var req: String = Defs.WALL_REQUIRES[tier]
+	return "" if player().knows(req) else "needs %s" % req.capitalize()
+
+
+func wall_cells(cells: Array[Vector2i], tier: int) -> int:
+	if wall_problem(tier) != "":
+		return 0
+	var n := 0
+	for c in cells:
+		if not _buildable(c):
+			continue
+		var i := world.idx(c.x, c.y)
+		var s := settlement_at(c)
+		if world.wall[i] >= tier or (s != null and s.polity != 0) or _nearest_own(c, 0, 40) == null:
+			continue
+		if not pay(0, Defs.WALL_COST[tier], s):
+			break
+		if world.zone[i] != 0:
+			_clear_zone(i)
+		world.wall[i] = tier
+		changed[i] = true
+		n += 1
+	if n > 0:
+		wall_dirty = true
+	return n
 
 
 ## Extra state from later systems (armies, raiders, ...) goes through these two hooks.

@@ -7,6 +7,9 @@ const COVER_EFFECTS := ["water", "store", "faith", "guard"]
 
 
 static func step(g: Game) -> void:
+	if g.wall_dirty:
+		g.world.recompute_inside()
+		g.wall_dirty = false
 	if g.cover_dirty:
 		recompute_coverage(g)
 	_grow(g)
@@ -257,6 +260,7 @@ static func recount(g: Game) -> void:
 		s.workshop_jobs = {}
 		s.market_jobs = 0.0
 		s.has_granary = false
+		s.has_dock = false
 		s.garrison = 0.0
 		s.learning = 0.0
 		field_weight[s.id] = 0.0
@@ -297,14 +301,16 @@ static func recount(g: Game) -> void:
 		s.learning += d.get("learning", 0.0)
 		if d.get("granary", false):
 			s.has_granary = true
+		if b.type == "dock":
+			s.has_dock = true
 		if d.has("extract"):
 			s.extract_jobs[d.extract] = s.extract_jobs.get(d.extract, 0.0) + d.jobs
 	for s in g.settlements:
 		if not s.tile_sim:
 			continue
 		s.farm_mult = field_weight[s.id] / s.farm_jobs if s.farm_jobs > 0.0 else 1.0
-		s.protection = float(inside_tiles[s.id]) / housing_tiles[s.id] if housing_tiles[s.id] > 0 else 0.0
-		s.protection = maxf(s.protection, minf(s.garrison / 20.0, 1.0))
+		s.walled_share = float(inside_tiles[s.id]) / housing_tiles[s.id] if housing_tiles[s.id] > 0 else 0.0
+		s.protection = maxf(s.walled_share, minf(s.garrison / 20.0, 1.0))
 
 
 ## Demand bars, -1..1, per settlement. Food is pooled across the polity, so farm demand is too.

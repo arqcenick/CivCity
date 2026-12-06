@@ -22,9 +22,39 @@ const TIER_UP_COST := [  # cost to promote *from* this tier
 	{"wealth": 2000, "stone": 300},
 	{},
 ]
-const FOUND_COST := {"pop": 20, "food": 100, "tools": 10, "wealth": 100}
+const FOUND_COST := {"food": 100.0, "tools": 10.0, "wealth": 100.0}
+const FOUND_SETTLERS := 20.0      # people who leave the source settlement
+const FOUND_MIN_SOURCE_POP := 60.0
+const FOUND_MAX_DISTANCE := 80    # tiles from the source settlement
 const MIN_SETTLEMENT_SPACING := 30
 const BASE_ADMIN := 2
+## Requirements to promote *from* each tier, beyond TIER_MIN_POP and TIER_UP_COST:
+## road = a road link to the capital, buildings = must stand in the settlement,
+## walls = share of housing inside walls.
+const PROMOTE_NEEDS := [
+	{"road": true},
+	{"road": true, "buildings": ["granary", "shrine"]},
+	{"road": true, "buildings": ["elders", "storehouse"], "walls": 0.5},
+	{"road": true, "walls": 0.8},
+	{},
+]
+const SETTLEMENT_NAMES := ["Ashford", "Brennig", "Caldor", "Dunmere", "Eskby", "Fennick", "Galwen", "Harrow",
+	"Ivelde", "Jorvan", "Kelda", "Lindum", "Morrow", "Nethby", "Oswin", "Penmar", "Rathe", "Selby", "Tarn",
+	"Ulmen", "Varrow", "Wendle", "Yarrow"]
+
+# --- Raids ------------------------------------------------------------------
+const RAID_MONTHS := [3, 4, 5, 6, 7, 8]   # Apr..Sep
+const RAID_START_TICK := 21               # first raiding season: year 2
+const RAID_CHANCE := 0.025                # per settlement per raid month, before modifiers
+const RAID_STRENGTH := 8.0                # + RAID_GROWTH per year
+const RAID_GROWTH := 2.5
+const RAID_STRENGTH_CAP := 80.0
+const MILITIA_PER_PERSON := 0.05
+const WALL_DEFENCE := 30.0                # at protection 1.0
+const GARRISON_DEFENCE := 2.0             # per garrison point
+const WALL_COST := [{}, {"wealth": 2.0, "wood": 3.0}, {"wealth": 6.0, "stone": 4.0}]
+const WALL_NAMES := ["", "Palisade", "Stone wall"]
+const WALL_REQUIRES := ["", "", "masonry"]
 
 # --- People -----------------------------------------------------------------
 const WORK_SHARE := 0.5           # share of population that works
@@ -114,13 +144,31 @@ const FIRE_MONTHS := 2
 ## outside = may be built outside a settlement's radius (needs a settlement within 25 tiles).
 const BUILDINGS := {
 	"hall": {"name": "Chief's Hall", "size": 2, "cost": {}, "center": true, "housing": 20.0, "radius": 8, "effect": "store"},
-	"camp": {"name": "Camp", "size": 1, "cost": {}, "center": true, "housing": 10.0, "radius": 5, "effect": "store"},
+	"camp": {"name": "Camp", "size": 1, "cost": {}, "center": true, "housing": 20.0, "radius": 5, "effect": "store"},
 	"well": {"name": "Well", "size": 1, "cost": {"wealth": 30.0}, "radius": 6, "effect": "water", "upkeep": 0.3},
 	"storehouse": {"name": "Storehouse", "size": 1, "cost": {"wealth": 40.0, "wood": 20.0}, "radius": 8, "effect": "store", "upkeep": 0.5},
 	"granary": {"name": "Granary", "size": 2, "cost": {"wealth": 100.0, "wood": 40.0}, "granary": true, "upkeep": 1.0},
 	"shrine": {"name": "Shrine", "size": 1, "cost": {"wealth": 60.0, "stone": 10.0}, "radius": 8, "effect": "faith", "upkeep": 0.5},
 	"watch": {"name": "Watch Post", "size": 1, "cost": {"wealth": 50.0, "wood": 20.0}, "radius": 10, "effect": "guard", "garrison": 5.0, "upkeep": 1.0},
 	"elders": {"name": "Elders' Hut", "size": 1, "cost": {"wealth": 80.0, "wood": 10.0}, "learning": 2.0, "upkeep": 1.0},
+	"seat": {"name": "Governor's House", "short": "Governor", "size": 2, "cost": {"wealth": 250.0, "wood": 60.0, "stone": 40.0}, "upkeep": 3.0,
+		"min_tier": 2, "not_capital": true, "one_per_settlement": true,
+		"desc": "+2 admin capacity; the settlement becomes a control hub for its neighbours."},
+	"dock": {"name": "Dock", "size": 1, "cost": {"wealth": 60.0, "wood": 30.0}, "site": "river", "upkeep": 0.5,
+		"desc": "Goods travel by river between settlements that both have a dock."},
+	# Extraction camps: outside = may stand beyond the settlement radius (within 25 tiles); housing = worker huts.
+	"lumber": {"name": "Lumber Camp", "short": "Lumber", "size": 1, "cost": {"wealth": 30.0}, "outside": true, "site": "forest",
+		"extract": "wood", "jobs": 10.0, "housing": 10.0, "upkeep": 0.3, "group": "Camps"},
+	"quarry": {"name": "Quarry", "size": 1, "cost": {"wealth": 50.0, "wood": 10.0}, "outside": true, "site": "stone", "on_mountain": true,
+		"extract": "stone", "jobs": 10.0, "housing": 10.0, "upkeep": 0.5, "group": "Camps"},
+	"claypit": {"name": "Clay Pit", "size": 1, "cost": {"wealth": 30.0}, "outside": true, "site": "clay",
+		"extract": "clay", "jobs": 10.0, "housing": 10.0, "upkeep": 0.3, "group": "Camps"},
+	"mine": {"name": "Ore Mine", "size": 1, "cost": {"wealth": 80.0, "wood": 20.0}, "outside": true, "site": "ore", "on_mountain": true,
+		"extract": "ore", "jobs": 10.0, "housing": 10.0, "upkeep": 0.8, "requires": "mining", "group": "Camps"},
+	"tinmine": {"name": "Tin Mine", "size": 1, "cost": {"wealth": 80.0, "wood": 20.0}, "outside": true, "site": "tin", "on_mountain": true,
+		"extract": "tin", "jobs": 10.0, "housing": 10.0, "upkeep": 0.8, "requires": "mining", "group": "Camps"},
+	"fishery": {"name": "Fishery", "size": 1, "cost": {"wealth": 30.0, "wood": 10.0}, "outside": true, "site": "river",
+		"extract": "food", "jobs": 10.0, "housing": 10.0, "upkeep": 0.3, "group": "Camps"},
 }
 
 ## Placeholder block sprites for buildings without art: [footprint fill 0..1, wall height px, wall colour, roof colour].
@@ -133,4 +181,14 @@ const BLOCK_STYLE := {
 	"manor": [0.8, 16, Color(0.82, 0.76, 0.6), Color(0.6, 0.3, 0.22)],
 	"workshop": [0.7, 10, Color(0.6, 0.45, 0.3), Color(0.5, 0.35, 0.25)],
 	"market": [0.8, 6, Color(0.6, 0.5, 0.35), Color(0.8, 0.3, 0.25)],
+	"seat": [0.75, 18, Color(0.75, 0.7, 0.6), Color(0.35, 0.3, 0.55)],
+	"dock": [0.8, 3, Color(0.45, 0.32, 0.2), Color(0.5, 0.38, 0.24)],
+	"lumber": [0.5, 8, Color(0.45, 0.32, 0.2), Color(0.3, 0.5, 0.25)],
+	"quarry": [0.6, 5, Color(0.6, 0.6, 0.58), Color(0.7, 0.7, 0.68)],
+	"claypit": [0.6, 3, Color(0.6, 0.45, 0.3), Color(0.72, 0.5, 0.35)],
+	"mine": [0.5, 9, Color(0.35, 0.3, 0.28), Color(0.25, 0.22, 0.2)],
+	"tinmine": [0.5, 9, Color(0.35, 0.3, 0.28), Color(0.6, 0.62, 0.7)],
+	"fishery": [0.5, 6, Color(0.5, 0.4, 0.28), Color(0.35, 0.55, 0.7)],
+	"wall": [0.9, 9, Color(0.45, 0.33, 0.2), Color(0.55, 0.42, 0.25)],
+	"wall2": [0.95, 12, Color(0.62, 0.6, 0.56), Color(0.7, 0.68, 0.64)],
 }

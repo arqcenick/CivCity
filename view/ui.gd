@@ -63,7 +63,7 @@ func _ready() -> void:
 	# Tool palette (left)
 	var left := _panel(root, Control.PRESET_LEFT_WIDE)
 	left.offset_top = 38
-	left.offset_right = 176
+	left.offset_right = 206
 	var scroll := ScrollContainer.new()
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	left.add_child(scroll)
@@ -88,6 +88,7 @@ func _ready() -> void:
 	info.bbcode_enabled = true
 	info.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	info.custom_minimum_size = Vector2(320, 200)
+	info.meta_clicked.connect(func(meta: Variant) -> void: command.emit(str(meta)))
 	rv.add_child(info)
 	var actions := HFlowContainer.new()
 	actions.name = "Actions"
@@ -106,7 +107,7 @@ func _ready() -> void:
 	# Demand bars (bottom left, next to the palette)
 	demand_bars = Control.new()
 	demand_bars.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
-	demand_bars.position = Vector2(184, -110)
+	demand_bars.position = Vector2(214, -110)
 	demand_bars.custom_minimum_size = Vector2(120, 100)
 	demand_bars.size = Vector2(120, 100)
 	demand_bars.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -176,7 +177,7 @@ func set_tools(tools: Array) -> void:
 		var b := Button.new()
 		b.text = t.label
 		b.toggle_mode = true
-		b.custom_minimum_size = Vector2(80, 0)
+		b.custom_minimum_size = Vector2(96, 0)
 		b.clip_text = true
 		var tool: Dictionary = t
 		b.pressed.connect(func() -> void: tool_selected.emit(tool))
@@ -238,7 +239,7 @@ func refresh() -> void:
 	demand_bars.queue_redraw()
 	for i in range(_last_event, game.events.size()):
 		var e: Dictionary = game.events[i]
-		var col: String = {"warn": "#ffb060", "good": "#90e090", "bad": "#ff7070"}.get(e.kind, "#d0d0d0")
+		var col: String = {"warn": "#ffb060", "good": "#90e090", "bad": "#ff7070", "raid": "#ff5050"}.get(e.kind, "#d0d0d0")
 		log_box.append_text("[color=%s]%s %d: %s[/color]\n" % [col, Defs.MONTH_NAMES[e.tick % 12], e.tick / 12 + 1, e.text])
 	_last_event = game.events.size()
 
@@ -278,6 +279,22 @@ func settlement_text(s: Settlement) -> String:
 	t += ", ".join(parts) + "\n"
 	t += "Taxes %+.1f/mo (yield %d%%)\n" % [s.tax_last, (Defs.TAX_FLOOR + (1.0 - Defs.TAX_FLOOR) * s.control / 100.0) * 100]
 	t += "Admin: %d / %d settlements\n" % [Governance.admin_used(game, p), Governance.admin_capacity(game, p)]
+	t += "Defence %d (garrison %d, walls %d%%, militia)  ·  raid risk %.1f%%/mo in season
+" % [Raids.defence(s), s.garrison,
+		s.walled_share * 100, Raids.chance(game, s) * 100]
+	if s.polity == 0:
+		t += "
+[url=reserve:%d:-1][−][/url] Food reserve %d mo [url=reserve:%d:1][+][/url]   " % [s.id, s.reserve_months, s.id]
+		t += "[url=priority:%d]Priority: %s[/url]
+" % [s.id, "HIGH" if s.priority else "normal"]
+		if s.tier < Defs.Tier.CITY:
+			var missing := game.promote_missing(s)
+			if missing.is_empty():
+				t += "[url=promote:%d][b]» Promote to %s[/b][/url] (%s)
+" % [s.id, Defs.TIER_NAMES[s.tier + 1], game._cost_str(Defs.TIER_UP_COST[s.tier])]
+			else:
+				t += "[color=#a0a0a0]To become a %s: %s[/color]
+" % [Defs.TIER_NAMES[s.tier + 1], ", ".join(missing)]
 	return t
 
 

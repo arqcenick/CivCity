@@ -26,6 +26,7 @@ var market_jobs := 0.0
 var has_granary := false
 var has_dock := false
 var garrison := 0.0             # control/defence points from guard buildings
+var walled_share := 0.0          # share of housing tiles inside walls
 var protection := 0.0           # 0..1: share of the town inside walls / defended
 var learning := 0.0             # learning points from schools
 

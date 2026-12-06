@@ -16,6 +16,9 @@ func _draw() -> void:
 	for site in game.world.rival_sites:
 		if game.settlement_at(site) == null:
 			_dot(site, Color(0.9, 0.2, 0.2), 5.0 * s)
+	for e in game.events:
+		if e.kind == "raid" and game.tick - e.tick <= 3:
+			_dot(e.pos + Vector2i(2, -2), Color(1.0, 0.15, 0.1), 9.0 * s)
 	for st in game.settlements:
 		if st.abandoned:
 			continue
